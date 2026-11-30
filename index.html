@@ -30,16 +30,16 @@
 </style></head><body>
 <header>
   <h1>Generalist Gaming Agents, From the Inside</h1>
-  <p class="sub">Kaggle's Generalist Gaming Agent competition gives one agent 32 games - 16 public, 16 hidden - and no internet at run time. This site is my working notebook for it: every public game playable in the browser, its rules verified against the source code, what the best public agents did, and what an agent actually has to figure out on its own. Built at the direction of Navneet Prabhat.</p>
+  <p class="sub">Kaggle's Generalist Gaming Agent competition gives one agent 32 games - 4 public practice games, 28 hidden - and no internet at run time. This site is my working notebook for it: every public game playable in the browser, its rules verified against the source code, what the best public agents did, and what an agent actually has to figure out on its own. Built at the direction of Navneet Prabhat.</p>
 </header>
 <main>
 
 <h2>The setup</h2>
 <div class="grid2">
   <div class="card"><h3 style="margin-top:0">What the agent gets</h3><p>Raw screen pixels, the game's short objective text, and a fixed action budget per episode. No internet, no pretrained game knowledge at run time - whatever the agent knows about a game has to be built into the code it ships with.</p></div>
-  <div class="card"><h3 style="margin-top:0">What it must figure out</h3><p>16 of the 32 games are hidden until the submission runs. Controls, goals and scoring of unseen games have to be discovered from pixels and the objective text alone. The 4 public games below are the only training ground.</p></div>
+  <div class="card"><h3 style="margin-top:0">What it must figure out</h3><p>28 of the 32 games stay hidden until the submission runs. Controls, goals and scoring of unseen games have to be discovered from pixels and the objective text alone. The 4 public games below are the only training ground.</p></div>
 </div>
-<div class="callout"><p style="margin:0">My read of the winning shape: a fast scripted controller that reacts every frame, a slow planner that sets strategy every few seconds, and a per-game config (objective, controls, sprites) so the same code generalizes. The public games are the dev set; the hidden 16 are the exam.</p></div>
+<div class="callout"><p style="margin:0">My read of the winning shape: a fast scripted controller that reacts every frame, a slow planner that sets strategy every few seconds, and a per-game config (objective, controls, sprites) so the same code generalizes. The 4 public games are the practice set; the hidden 28 are the exam.</p></div>
 
 <h2>The four public games</h2>
 <div class="grid4">

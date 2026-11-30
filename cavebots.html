@@ -46,7 +46,8 @@
 <main>
 
 <h2 id="play">Play</h2>
-<div class="stage"><iframe src="games/cavebots/index.html" title="Cavebots game" allowfullscreen></iframe></div>
+<div class="stage"><iframe id="gameframe" src="games/cavebots/index.html" title="Cavebots game" allowfullscreen></iframe></div>
+<div style="margin:8px 0"><button onclick="document.getElementById(\'gameframe\').requestFullscreen()" style="background:var(--panel);color:var(--accent);border:1px solid var(--edge);padding:8px 18px;border-radius:6px;cursor:pointer;font-size:15px">Fullscreen</button></div>
 <p class="hint">Click PLAY. Fullscreen optional; the game also runs in this frame. Sound on helps - audio cues announce attacks.</p>
 
 <h2 id="goal">The goal</h2>

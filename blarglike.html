@@ -31,7 +31,8 @@
 <header><p class="meta"><a href="index.html">&larr; All four games</a></p>
   <h1>Blarglike, explained</h1><p class="sub">Adventure - Shenbot Makes (Alexander Shen). MIT licensed (<a href='https://github.com/alexandersshen/blarglike'>source</a>).</p></header><main>
 <h2 id="play">Play</h2>
-<div class="stage"><iframe src="games/blarglike/index.html" title="Blarglike, explained" style="aspect-ratio:1280/800" allowfullscreen></iframe></div>
+<div class="stage"><iframe id="gameframe" src="games/blarglike/index.html" title="Blarglike, explained" style="aspect-ratio:1280/800" allowfullscreen></iframe></div>
+<div style="margin:8px 0"><button onclick="document.getElementById(\'gameframe\').requestFullscreen()" style="background:var(--panel);color:var(--accent);border:1px solid var(--edge);padding:8px 18px;border-radius:6px;cursor:pointer;font-size:15px">Fullscreen</button></div>
 <p class="hint">Any key to start, arrows to move, R to restart.</p>
 <h2>How it plays</h2>
 <p>A turn-based dungeon crawler. Move one tile per keypress: collect flowers and batteries, find the stairs down, and never let the battery hit zero. Everything moves only when you do, so there is no time pressure - it is a planning game.</p>

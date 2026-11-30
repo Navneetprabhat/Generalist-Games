@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Lab - Generalist Gaming Agents</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --edge:#2b3542; --text:#d7e0e8; --dim:#8b98a5; --accent:#5ad0e6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 Georgia, 'Times New Roman', serif; }
+  header { padding:14px 20px; border-bottom:1px solid var(--edge); display:flex; align-items:baseline; gap:16px; }
+  header h1 { margin:0; font-size:18px; color:var(--accent); }
+  header a { color:var(--dim); font-size:14px; }
+  main { display:flex; gap:0; height:calc(100vh - 54px); }
+  #left { width:44%; min-width:380px; border-right:1px solid var(--edge); display:flex; flex-direction:column; background:var(--panel); }
+  #left .row { padding:10px 16px; border-bottom:1px solid var(--edge); }
+  label { color:var(--dim); font-size:13px; display:block; margin-bottom:4px; }
+  select, button, input[type=number] { background:var(--bg); color:var(--text); border:1px solid var(--edge); padding:6px 10px; font:inherit; font-size:14px; border-radius:4px; }
+  button { cursor:pointer; color:var(--accent); }
+  textarea { flex:1; min-height:0; width:100%; background:var(--bg); color:var(--text); border:0; border-top:1px solid var(--edge); padding:12px 16px; font:13px/1.5 'Courier New', monospace; resize:none; }
+  #log { height:110px; overflow:auto; padding:8px 16px; border-top:1px solid var(--edge); font:12px/1.5 'Courier New', monospace; color:var(--dim); white-space:pre-wrap; }
+  #right { flex:1; }
+  iframe { width:100%; height:100%; border:0; display:block; background:#000; }
+  .hint { color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent Lab</h1>
+  <a href="index.html">Home</a>
+  <a href="analyze.html">Analyze</a>
+  <span class="hint">Write a policy, run it against a game, export the recording. Everything stays in this browser.</span>
+</header>
+<main>
+  <div id="left">
+    <div class="row">
+      <label>Game</label>
+      <select id="game">
+        <option value="cavebots">Cavebots</option>
+        <option value="off_line">Off Line</option>
+        <option value="asteroid_capitalist">Asteroid Capitalist</option>
+        <option value="blarglike">Blarglike</option>
+      </select>
+      <label style="margin-top:10px">Step rate (observations per second)</label>
+      <input type="number" id="fps" value="5" min="1" max="20" style="width:70px">
+      <label style="margin-top:10px">Max run length (seconds)</label>
+      <input type="number" id="maxs" value="300" min="10" max="3600" style="width:70px">
+    </div>
+    <div class="row">
+      <button id="load">Load game</button>
+      <button id="run" disabled>Run policy</button>
+      <button id="export" disabled>Export recording</button>
+      <span id="status" class="hint"></span>
+    </div>
+    <textarea id="policy" spellcheck="false">// Policy: called once per step with (obs, tools).
+// obs.image is a JPEG snapshot (data URL), obs.state has game-specific numbers
+// when the game exposes them, obs.t is milliseconds since the run started.
+// tools: key(code, down), tapKey(code, ms), mouseMove(x, y), click(x, y).
+// Key codes: 'KeyW','KeyA','KeyS','KeyD','ArrowLeft',... 'Space'.
+// Coordinates are in game-canvas pixels.
+
+async function policy(obs, tools) {
+  // example: wiggle right and hop now and then
+  tools.key('ArrowRight', true);
+  if (Math.random() < 0.1) tools.tapKey('Space');
+}
+    </textarea>
+    <div id="log"></div>
+  </div>
+  <div id="right"><iframe id="gameframe" title="game" allowfullscreen></iframe></div>
+</main>
+<script src="assets/harness.js"></script>
+<script>
+(function () {
+  var frame = document.getElementById('gameframe');
+  var log = document.getElementById('log');
+  var status = document.getElementById('status');
+  var agent = null, lastRun = null;
+
+  function say(msg) {
+    log.textContent += msg + '\n';
+    log.scrollTop = log.scrollHeight;
+  }
+
+  var SRC = {
+    cavebots: 'games/cavebots/',
+    off_line: 'games/off_line/',
+    asteroid_capitalist: 'games/asteroid_capitalist/index.html?v=3',
+    blarglike: 'games/blarglike/'
+  };
+
+  document.getElementById('load').onclick = function () {
+    var game = document.getElementById('game').value;
+    frame.src = SRC[game];
+    agent = null;
+    lastRun = null;
+    document.getElementById('run').disabled = true;
+    document.getElementById('export').disabled = true;
+    status.textContent = 'loading...';
+    frame.onload = function () {
+      agent = GGHarness.attach(frame, game);
+      document.getElementById('run').disabled = false;
+      status.textContent = 'ready';
+      say('[' + game + '] loaded. Give the game a moment, then run your policy.');
+    };
+  };
+
+  document.getElementById('run').onclick = async function () {
+    if (!agent) return;
+    var factory = new Function(document.getElementById('policy').value + '\nreturn policy;');
+    var policy = factory();
+    var fps = +document.getElementById('fps').value || 5;
+    var maxs = +document.getElementById('maxs').value || 300;
+    status.textContent = 'running...';
+    say('run started (' + fps + ' obs/s, max ' + maxs + 's)');
+    var out = await agent.run(policy, { fps: fps, maxSeconds: maxs });
+    lastRun = out;
+    document.getElementById('export').disabled = false;
+    status.textContent = 'done';
+    say('run ended after ' + out.duration_s.toFixed(1) + 's, ' + out.frames + ' frames recorded');
+    say('result: ' + JSON.stringify(out.result));
+  };
+
+  document.getElementById('export').onclick = function () {
+    if (!agent || !lastRun) return;
+    GGHarness.download(agent.exportRecording({ result: lastRun.result, duration_s: lastRun.duration_s }),
+      'gga-' + agent.game + '-run.json');
+    say('recording exported. Open it on the Analyze page.');
+  };
+})();
+</script>
+</body>
+</html>

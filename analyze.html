@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyze a Run - Generalist Gaming Agents</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --edge:#2b3542; --text:#d7e0e8; --dim:#8b98a5; --accent:#5ad0e6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 Georgia, 'Times New Roman', serif; }
+  header { padding:14px 20px; border-bottom:1px solid var(--edge); display:flex; align-items:baseline; gap:16px; }
+  header h1 { margin:0; font-size:18px; color:var(--accent); }
+  header a { color:var(--dim); font-size:14px; }
+  main { max-width:980px; margin:0 auto; padding:20px; }
+  #drop { border:2px dashed var(--edge); border-radius:8px; padding:40px; text-align:center; color:var(--dim); margin:20px 0; }
+  #drop.over { border-color:var(--accent); color:var(--accent); }
+  button { background:var(--bg); color:var(--accent); border:1px solid var(--edge); padding:6px 14px; font:inherit; font-size:14px; border-radius:4px; cursor:pointer; }
+  #viewer { display:none; }
+  #frame { width:100%; background:#000; border:1px solid var(--edge); border-radius:4px; display:block; }
+  #controls { display:flex; align-items:center; gap:14px; margin:12px 0; }
+  #scrub { flex:1; }
+  #info { font:13px/1.5 'Courier New', monospace; color:var(--dim); white-space:pre-wrap; }
+  table { border-collapse:collapse; margin:14px 0; }
+  th, td { text-align:left; padding:4px 16px 4px 0; border-bottom:1px solid var(--edge); font-size:14px; }
+  th { color:var(--dim); font-weight:normal; }
+  .hint { color:var(--dim); font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Analyze a run</h1>
+  <a href="index.html">Home</a>
+  <a href="lab.html">Agent Lab</a>
+</header>
+<main>
+  <p class="hint">Open a recording exported from the Agent Lab (a .json file). Replay it frame by frame and inspect what the agent saw and when the run ended. Nothing leaves this browser.</p>
+  <div id="drop">Drop a recording .json here, or <button id="pick">choose a file</button><input type="file" id="file" accept=".json,application/json" style="display:none"></div>
+  <div id="viewer">
+    <img id="frame" alt="recorded frame">
+    <div id="controls">
+      <button id="play">Play</button>
+      <input type="range" id="scrub" min="0" value="0">
+      <span id="pos" class="hint"></span>
+    </div>
+    <div id="info"></div>
+    <div id="summary"></div>
+  </div>
+</main>
+<script>
+(function () {
+  var rec = null, idx = 0, playing = false, timer = null;
+
+  var drop = document.getElementById('drop');
+  var fileInput = document.getElementById('file');
+  document.getElementById('pick').onclick = function () { fileInput.click(); };
+  fileInput.onchange = function () { if (fileInput.files[0]) readFile(fileInput.files[0]); };
+  drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = function () { drop.classList.remove('over'); };
+  drop.ondrop = function (e) {
+    e.preventDefault(); drop.classList.remove('over');
+    if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+  };
+
+  function readFile(f) {
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        rec = JSON.parse(r.result);
+        if (!rec.frames || !rec.frames.length) throw new Error('no frames in file');
+        idx = 0;
+        document.getElementById('viewer').style.display = 'block';
+        var scrub = document.getElementById('scrub');
+        scrub.max = rec.frames.length - 1;
+        scrub.value = 0;
+        renderSummary();
+        show();
+      } catch (e) {
+        drop.textContent = 'Could not read that file: ' + e.message;
+      }
+    };
+    r.readAsText(f);
+  }
+
+  function show() {
+    var f = rec.frames[idx];
+    document.getElementById('frame').src = f.image || '';
+    var t = (f.t / 1000).toFixed(1);
+    document.getElementById('pos').textContent = (idx + 1) + ' / ' + rec.frames.length + '  (' + t + 's)';
+    document.getElementById('info').textContent = f.state ? 'state: ' + JSON.stringify(f.state) : '';
+    document.getElementById('scrub').value = idx;
+  }
+
+  function renderSummary() {
+    var m = rec.meta || {};
+    var rows = '<tr><th>Game</th><td>' + (rec.game || '?') + '</td></tr>' +
+      '<tr><th>Started</th><td>' + (rec.started ? new Date(rec.started).toLocaleString() : '?') + '</td></tr>' +
+      '<tr><th>Frames</th><td>' + rec.frames.length + '</td></tr>';
+    if (m.duration_s != null) rows += '<tr><th>Run length</th><td>' + (+m.duration_s).toFixed(1) + 's</td></tr>';
+    if (m.result) rows += '<tr><th>Result</th><td>' + escapeHtml(JSON.stringify(m.result)) + '</td></tr>';
+    document.getElementById('summary').innerHTML = '<table>' + rows + '</table>';
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  document.getElementById('scrub').oninput = function (e) { idx = +e.target.value; show(); };
+  document.getElementById('play').onclick = function () {
+    playing = !playing;
+    document.getElementById('play').textContent = playing ? 'Pause' : 'Play';
+    if (playing) {
+      timer = setInterval(function () {
+        if (idx >= rec.frames.length - 1) { document.getElementById('play').click(); return; }
+        var dt = rec.frames[idx + 1].t - rec.frames[idx].t;
+        idx++;
+        show();
+      }, 200);
+    } else {
+      clearInterval(timer);
+    }
+  };
+})();
+</script>
+</body>
+</html>

@@ -98,5 +98,26 @@
   render();
 })();
 </script>
+<script>
+// Keyboard forwarding: the game lives in the iframe, but key events only reach it
+// while the iframe has focus. Focus it on load, and forward any keys the parent gets.
+(function () {
+  var frame = document.getElementById('gameframe');
+  function focusFrame() { try { frame.contentWindow.focus(); } catch (e) {} }
+  window.addEventListener('load', focusFrame);
+  frame.addEventListener('load', focusFrame);
+  function forward(e) {
+    var w;
+    try { w = frame.contentWindow; } catch (err) { return; }
+    if (!w) return;
+    var ev = new w.KeyboardEvent(e.type, { key: e.key, code: e.code, bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'keyCode', { value: e.keyCode });
+    Object.defineProperty(ev, 'which', { value: e.which });
+    w.dispatchEvent(ev);
+  }
+  document.addEventListener('keydown', forward);
+  document.addEventListener('keyup', forward);
+})();
+</script>
 </body>
 </html>

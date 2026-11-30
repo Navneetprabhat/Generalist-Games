@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Off Line - Generalist Gaming Agents</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --edge:#2b3542; --text:#d7e0e8; --dim:#8b98a5; --accent:#5ad0e6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 Georgia, 'Times New Roman', serif; height:100vh; display:flex; flex-direction:column; }
+  #gamewrap { flex:1; min-height:0; }
+  iframe { width:100%; height:100%; border:0; display:block; background:#000; }
+  #bar { border-top:1px solid var(--edge); background:var(--panel); }
+  #barhead { display:flex; align-items:center; gap:16px; padding:8px 16px; cursor:pointer; user-select:none; }
+  #barhead h2 { margin:0; font-size:15px; color:var(--accent); }
+  #barhead .toggle { margin-left:auto; color:var(--dim); font-size:13px; }
+  #barbody { display:none; padding:0 16px 14px; }
+  #bar.open #barbody { display:block; }
+  table { border-collapse:collapse; width:100%; max-width:860px; }
+  th, td { text-align:left; padding:4px 14px 4px 0; border-bottom:1px solid var(--edge); font-size:14px; }
+  th { color:var(--dim); font-weight:normal; }
+  #noresult { color:var(--dim); font-size:14px; padding:4px 0; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div id="gamewrap"><iframe id="gameframe" src="games/off_line/" title="Off Line game" allowfullscreen></iframe></div>
+<div id="bar">
+  <div id="barhead" onclick="document.getElementById('bar').classList.toggle('open')">
+    <h2>Run stats</h2><span class="toggle">click to expand / collapse</span>
+  </div>
+  <div id="barbody">
+    <p id="noresult">Finish a run (win or lose) and your stats appear here, with your run history below. Stats stay in this browser.</p>
+    <div id="current"></div>
+    <div id="history"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var frame = document.getElementById('gameframe');
+  var seen = null;
+
+  function fmt(s) {
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + ':' + ('0' + r).slice(-2);
+  }
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem('gga_offline_runs') || '[]'); }
+    catch (e) { return []; }
+  }
+
+  function render() {
+    var runs = load();
+    var cur = runs.length ? runs[runs.length - 1] : null;
+    var el = document.getElementById('current');
+    if (cur) {
+      document.getElementById('noresult').style.display = 'none';
+      el.innerHTML = '<table><tr><th>Last run</th><th>Score</th><th>Time on the line</th><th>Best</th></tr>' +
+        '<tr><td></td><td>' + cur.score + '</td><td>' + fmt(cur.duration_s) + '</td><td>' + cur.highscore + '</td></tr></table>';
+    }
+    if (runs.length > 1) {
+      var h = '<table><tr><th>#</th><th>Score</th><th>Time on the line</th><th>Best</th><th>When</th></tr>';
+      for (var i = runs.length - 1; i >= 0; i--) {
+        var r = runs[i];
+        h += '<tr><td>' + (i + 1) + '</td><td>' + r.score + '</td><td>' + fmt(r.duration_s) +
+             '</td><td>' + r.highscore + '</td><td>' + new Date(r.when).toLocaleString() + '</td></tr>';
+      }
+      document.getElementById('history').innerHTML = '<p style="color:var(--dim);margin:14px 0 4px">Run history</p>' + h + '</table>';
+    }
+  }
+
+  setInterval(function () {
+    try {
+      var w = frame.contentWindow;
+      if (!w || !w.__offline_result) return;
+      if (w.__offline_result === seen) return;
+      seen = w.__offline_result;
+      var r = JSON.parse(w.__offline_result);
+      r.when = Date.now();
+      var runs = load();
+      runs.push(r);
+      if (runs.length > 50) runs = runs.slice(-50);
+      localStorage.setItem('gga_offline_runs', JSON.stringify(runs));
+      render();
+      document.getElementById('bar').classList.add('open');
+    } catch (e) { /* cross-frame or parse hiccup; retry next tick */ }
+  }, 2000);
+
+  render();
+})();
+</script>
+</body>
+</html>

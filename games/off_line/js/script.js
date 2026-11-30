@@ -245,6 +245,8 @@ function play() {
 function end() {
   gameScene.visible = false
 
+  try { window.__offline_result = JSON.stringify({score: Math.floor(score / 10), duration_s: Math.floor(score / 10), highscore: Number(highScore), when: Date.now()}); } catch (e) {}
+
   startScoreText.content = "Score: " + Math.floor(score / 10)
   startHighScoreText.content = "Highscore: " + highScore
   startScene.visible = true

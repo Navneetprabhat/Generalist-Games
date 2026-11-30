@@ -107,7 +107,7 @@
     var ev = new w.KeyboardEvent(e.type, { key: e.key, code: e.code, bubbles: true, cancelable: true });
     Object.defineProperty(ev, 'keyCode', { value: e.keyCode });
     Object.defineProperty(ev, 'which', { value: e.which });
-    w.dispatchEvent(ev);
+    w.document.dispatchEvent(ev);
   }
   document.addEventListener('keydown', forward);
   document.addEventListener('keyup', forward);

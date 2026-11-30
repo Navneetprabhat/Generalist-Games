@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+
+<script src="wasm_exec.js"></script>
+
+<script>
+    function _localStorageAvailable() {
+        try {
+            const key = `storage__test__`;
+            window.localStorage.setItem(key, null);
+            window.localStorage.removeItem(key);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // main.wasm is split into parts (host upload limits); reassemble before instantiating.
+    const parts = ["wasmpartaa", "wasmpartab", "wasmpartac", "wasmpartad"];
+
+    async function fetchWasm() {
+        const bufs = await Promise.all(parts.map(p => fetch(p).then(r => {
+            if (!r.ok) throw new Error("failed to fetch " + p);
+            return r.arrayBuffer();
+        })));
+        const total = bufs.reduce((n, b) => n + b.byteLength, 0);
+        const out = new Uint8Array(total);
+        let off = 0;
+        for (const b of bufs) { out.set(new Uint8Array(b), off); off += b.byteLength; }
+        return out.buffer;
+    }
+
+    const go = new Go();
+    fetchWasm()
+        .then(buf => WebAssembly.instantiate(buf, go.importObject))
+        .then(result => { go.run(result.instance); })
+        .catch(err => { document.body.innerText = "Failed to load game: " + err; });
+
+    window.addEventListener("load", function() {
+        document.body.focus();
+    });
+</script>

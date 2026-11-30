@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GGA Sample Games</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a66; --line: #e2e0da;
+    --accent: #2f6fdf; --accent-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161615; --panel: #1f1f1d; --text: #ecebe7; --muted: #9b9a95; --line: #33322f;
+      --accent: #6c9cf0; --accent-text: #0e0e0d;
+    }
+  }
+  * { box-sizing: border-box; }
+  /* The page never scrolls: the game is scaled to the space left over, the info panel scrolls inside itself. */
+  html, body { height: 100%; overflow: hidden; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column;
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  main { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px; }
+  #stage { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: #000;
+           border: 1px solid var(--line); }
+  #stage iframe { position: absolute; border: 0; transform-origin: 0 0; }
+  aside { flex: 0 0 300px; overflow: auto; background: var(--panel); border: 1px solid var(--line);
+          border-radius: 8px; padding: 14px 16px; }
+  aside h2 { font-size: 16px; margin: 0 0 2px; }
+  .muted { color: var(--muted); }
+  .back { display: inline-block; margin-bottom: 10px; }
+  dt { font-weight: 600; margin-top: 10px; }
+  dd { margin: 2px 0 0; }
+  #score-map { margin-top: 6px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) {
+    main { flex-direction: column; padding: 8px; gap: 8px; }
+    aside { flex: 0 0 auto; max-height: 34%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div id="stage"><iframe id="game" title="game" allow="fullscreen 'none'"></iframe></div>
+  <aside>
+    <a class="back" href="./">← All games</a>
+    <h2 id="title"></h2>
+    <div class="muted" id="genre"></div>
+    <dl>
+      <dt>About</dt><dd id="about"></dd>
+      <dt>Controls</dt><dd id="controls"></dd>
+      <dt>Scoring</dt><dd id="scoring"></dd>
+      <dd id="score-map"></dd>
+      <dt>Credits</dt><dd id="credits"></dd>
+    </dl>
+    <p class="muted">On Kaggle each game is played for 10 minutes and its best value maps to 0–1 between doing nothing
+      (0) and the human baseline (1), capped at 1. The leaderboard averages the games.</p>
+    <p class="muted">Click the game once so it gets keyboard focus.</p>
+    <p class="muted">The four public sample games of Kaggle's Generalist Gaming Agent competition, built from their
+      authors' open-source repositories (MIT), not from the competition dataset. The competition plays slightly
+      modified builds.</p>
+  </aside>
+</main>
+<script>
+let games = {}, current = null;
+const stage = document.getElementById('stage'), frame = document.getElementById('game');
+
+function link(href, text) {
+  const a = document.createElement('a');
+  a.href = href; a.textContent = text; a.target = '_blank'; a.rel = 'noopener';
+  return a;
+}
+
+// The game renders at its own size and is scaled down (never up past 1) to fit the stage, centred.
+function fit() {
+  if (!current) return;
+  const [w, h] = games[current].size;
+  const s = Math.min(stage.clientWidth / w, stage.clientHeight / h, 1);
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  frame.style.left = (stage.clientWidth - w * s) / 2 + 'px';
+  frame.style.top = (stage.clientHeight - h * s) / 2 + 'px';
+  frame.style.transform = `scale(${s})`;
+}
+new ResizeObserver(fit).observe(stage);
+
+function load(id) {
+  current = id;
+  const g = games[id];
+  document.getElementById('title').textContent = g.title;
+  document.getElementById('genre').textContent = g.genre;
+  document.getElementById('about').textContent = g.about;
+  document.getElementById('controls').textContent = g.controls;
+  document.getElementById('scoring').textContent = g.scoring;
+  document.getElementById('score-map').textContent = g.score_map;
+  document.getElementById('credits').replaceChildren(`${g.authors}. `, link(g.repo, 'Source'), ' · ',
+    link(g.home, 'itch.io'), ...(g.license ? [' · ', link(g.license, 'MIT license')] : []));
+  frame.src = g.entry;
+  frame.onload = () => frame.focus();
+  fit();
+  history.replaceState(null, '', '#' + id);
+}
+
+fetch('games.json').then(r => r.json()).then(j => {
+  for (const g of j.games) games[g.id] = g;
+  const want = location.hash.slice(1);
+  load(games[want] ? want : j.games[0].id);
+});
+window.addEventListener('hashchange', () => {
+  const id = location.hash.slice(1);
+  if (games[id] && id !== current) load(id);
+});
+</script>
+</body>
+</html>

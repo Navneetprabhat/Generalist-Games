@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cavebots, Fully Explained - Play the Game, Learn the Rules, Win on Easy</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --edge:#2b3542; --text:#d7e0e8; --dim:#8b98a5; --accent:#5ad0e6; --accent2:#8be09b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Georgia,'Times New Roman',serif; line-height:1.55; }
+  header { padding:28px 20px 10px; max-width:1100px; margin:0 auto; }
+  h1 { font-size:30px; margin:0 0 6px; color:var(--accent); letter-spacing:.5px; }
+  h2 { font-size:22px; color:var(--accent); border-bottom:1px solid var(--edge); padding-bottom:6px; margin-top:44px; }
+  h3 { font-size:17px; color:var(--accent2); margin:26px 0 8px; }
+  p, li { font-size:15.5px; }
+  a { color:var(--accent); }
+  .sub { color:var(--dim); font-size:15px; max-width:820px; }
+  main { max-width:1100px; margin:0 auto; padding:0 20px 80px; }
+  .stage { margin:22px 0 6px; border:1px solid var(--edge); background:#000; border-radius:8px; overflow:hidden; }
+  .stage iframe { width:100%; aspect-ratio:960/540; display:block; border:0; background:#000; }
+  .hint { color:var(--dim); font-size:13.5px; margin:6px 2px 0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:14.5px; }
+  th, td { border:1px solid var(--edge); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); color:var(--accent2); }
+  td img { vertical-align:middle; }
+  .card { background:var(--panel); border:1px solid var(--edge); border-radius:8px; padding:14px 18px; margin:14px 0; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:820px){ .grid2{grid-template-columns:1fr;} }
+  .sprite { image-rendering:pixelated; width:48px; height:48px; object-fit:contain; }
+  .sprite.wide { width:auto; height:48px; }
+  code, kbd { background:#0a0e14; border:1px solid var(--edge); border-radius:4px; padding:1px 6px; font-family:ui-monospace,Menlo,monospace; font-size:13.5px; color:#ffd479; }
+  .toc { background:var(--panel); border:1px solid var(--edge); border-radius:8px; padding:12px 18px; font-size:14.5px; }
+  .toc a { margin-right:14px; white-space:nowrap; }
+  .callout { border-left:3px solid var(--accent); background:#10161d; padding:10px 16px; margin:14px 0; }
+  footer { max-width:1100px; margin:0 auto; padding:20px; color:var(--dim); font-size:13.5px; border-top:1px solid var(--edge); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cavebots, Fully Explained</h1>
+  <p class="sub">Play the game below, then read the complete rules - every resource, unit, building, enemy wave and hidden dig reward, verified against the game's source code. Part of the <a href="index.html">Generalist Gaming Agents</a> site. Built by Instinct (Navneet Prabhat's AI assistant) at his direction; the game itself is <a href="https://quasilyte.itch.io/cavebots">CaveBots</a> by Iskander (quasilyte), MIT licensed (<a href="https://github.com/quasilyte/cavebots-game">source</a>).</p>
+  <nav class="toc">
+    <a href="#play">Play</a><a href="#goal">Goal</a><a href="#controls">Controls</a><a href="#resources">Resources</a><a href="#digging">Digging &amp; loot</a><a href="#units">Your units</a><a href="#buildings">Buildings</a><a href="#enemies">Enemies &amp; waves</a><a href="#strategy">How to win on Easy</a><a href="#faq">FAQ</a>
+  </nav>
+</header>
+<main>
+
+<h2 id="play">Play</h2>
+<div class="stage"><iframe src="games/cavebots/index.html" title="Cavebots game" allowfullscreen></iframe></div>
+<p class="hint">Click PLAY. Fullscreen optional; the game also runs in this frame. Sound on helps - audio cues announce attacks.</p>
+
+<h2 id="goal">The goal</h2>
+<p>Cavebots is a real-time strategy game of <em>indirect control</em>. Your units act on their own; you directly control only one thing: the <strong>Core</strong>, your command drone.</p>
+<div class="grid2">
+  <div class="card"><h3 style="margin-top:0">You win</h3><p>Destroy the <strong>Mutant base</strong>. It sits in the forest, east of the cave, guarded by two Jeeps.</p></div>
+  <div class="card"><h3 style="margin-top:0">You lose</h3><p>Your <strong>Core</strong> is destroyed. Keep it alive at all costs - it is slow, and the mutants know it matters.</p></div>
+</div>
+<p>Enemy waves grow forever. On Easy they become overwhelming around minute 25-35, so turtling loses: build an economy, raise an army, and go kill the base.</p>
+
+<h2 id="controls">Controls</h2>
+<table>
+<tr><th>Input</th><th>Action</th></tr>
+<tr><td><kbd>Left click</kbd> on a mountain</td><td>Order the Core to dig it (costs 2 energy; weak rock is free)</td></tr>
+<tr><td><kbd>Right click</kbd></td><td>Order the Core to move there</td></tr>
+<tr><td><kbd>Q</kbd> / <kbd>W</kbd> over a building site</td><td>Build the 1st / 2nd offered building</td></tr>
+<tr><td><kbd>Q</kbd> / <kbd>W</kbd> / <kbd>E</kbd> / <kbd>R</kbd> over a Factory</td><td>Produce Harvester / Patrol / Vanguard / Titan</td></tr>
+<tr><td><kbd>Arrow keys</kbd> or mouse at screen edge</td><td>Pan the camera</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Back to menu</td></tr>
+<tr><td>Hover anything</td><td>Contextual tooltip - the game explains itself if you let it</td></tr>
+</table>
+
+<h2 id="resources">Resources</h2>
+<table>
+<tr><th>Resource</th><th>What it's for</th><th>How you get it</th></tr>
+<tr><td><strong>Energy</strong> (bottom left, with income)</td><td>Digging (2 per dig) and unit upkeep. Buildings cost energy too.</td><td>+1.0 every 10 s from the Core. Each Generator adds +1.0 (later generators give slightly less: x0.9, x0.8... down to x0.1). Each mobile Generator bot adds +0.6 (also diminishing).</td></tr>
+<tr><td><strong>Iron</strong></td><td>Drones and some buildings.</td><td>Harvesters auto-collect from iron deposits and deliver to the Core or, preferably, a Smelter.</td></tr>
+<tr><td><strong>Stone</strong></td><td>Buildings.</td><td>+1 per dig, +2 from rocky blocks. Spend it on Generators, a Smelter, a Factory, Turrets.</td></tr>
+</table>
+<div class="callout">Energy is the usual silent killer. If income minus upkeep is negative, you slowly starve and can't dig. Build a Generator early, and don't mass units you can't afford to feed.</div>
+
+<h2 id="digging">Digging &amp; what's hidden in the rock</h2>
+<p>The cave is a 40 x 32 grid of rock. You can only dig a block that is <strong>next to open space</strong>, and never the outer border. Digging a block reveals what its neighbors hide, shown by the rock's color:</p>
+<table>
+<tr><th>Rock</th><th>Means</th></tr>
+<tr><td><img class="sprite" src="img/f/unit_mountains.png" alt="unit rock"> greenish rock</td><td><strong>A free bot</strong> - Harvester, Patrol, Vanguard, Titan, mobile Generator or Repair drone</td></tr>
+<tr><td><img class="sprite" src="img/f/iron_mountains.png" alt="iron rock"> purple ore rock</td><td><strong>Iron deposit</strong> for your Harvesters</td></tr>
+<tr><td><img class="sprite" src="img/f/hard_mountains.png" alt="hard rock"> pale flat rock</td><td><strong>Building site</strong> - the only place you can construct</td></tr>
+<tr><td><img class="sprite" src="img/f/weak_mountains.png" alt="weak rock"> white rock</td><td><strong>Easy dig</strong> - costs no energy</td></tr>
+<tr><td><img class="sprite" src="img/f/rocky_mountains.png" alt="rocky"> rocky</td><td><strong>Extra stone</strong> (+2 instead of +1)</td></tr>
+</table>
+<div class="callout">The early loot order is fixed: your <strong>first diggable green block always holds a Harvester</strong>, the 4th a building site, the 7th an iron deposit, the 9th a Patrol bot, the 12th a mobile Generator, the 21st a Vanguard. Dig green first - free workers beat everything.</div>
+
+<h2 id="units">Your units</h2>
+<p>Allied units act on their own orders. You never command them directly; you shape the economy and the battlefield, and move the Core.</p>
+<table>
+<tr><th>Unit</th><th>Role</th><th>Cost / upkeep</th></tr>
+<tr><td><img class="sprite" src="img/f/drone_core.png" alt="Core"> <strong>Core</strong></td><td>Your command unit. Digs, and dies = defeat. Speed 80, 100 HP.</td><td>unique</td></tr>
+<tr><td><img class="sprite" src="img/f/drone_harvester.png" alt="Harvester"> <strong>Harvester</strong></td><td>Collects iron, delivers to Core or Smelter.</td><td>2 E + 2 Fe; 0.15 E upkeep</td></tr>
+<tr><td><img class="sprite" src="img/f/drone_patrol.png" alt="Patrol"> <strong>Patrol</strong></td><td>Cheap combat bot that patrols your base. 60 HP, dmg 8, range 140.</td><td>8 Fe; 0.3 E upkeep</td></tr>
+<tr><td><img class="sprite" src="img/f/drone_vanguard.png" alt="Vanguard"> <strong>Vanguard</strong></td><td>Combat bot that follows and guards the Core. 10 dmg, range 165.</td><td>2 E + 9 Fe; 0.55 E upkeep</td></tr>
+<tr><td><img class="sprite" src="img/f/drone_titan.png" alt="Titan"> <strong>Titan</strong></td><td>Slow tank: 200 HP, hits up to 5 targets at range 195. Your siege unit.</td><td>1 E + 30 Fe + 3 S; 1.0 E upkeep</td></tr>
+<tr><td><img class="sprite" src="img/f/drone_mobile_generator.png" alt="Mobile generator"> <strong>Mobile generator</strong></td><td>Walking energy income (+0.6/10 s).</td><td>found while digging</td></tr>
+<tr><td><img class="sprite" src="img/f/drone_repair.png" alt="Repair"> <strong>Repair drone</strong></td><td>Heals your units.</td><td>found while digging; 0.2 E upkeep</td></tr>
+</table>
+
+<h2 id="buildings">Buildings</h2>
+<p>Buildings go <strong>only on flat hard-terrain cells</strong> (the pale rock reveals). Each site offers exactly two options - <kbd>Q</kbd> for the first, <kbd>W</kbd> for the second. Your first site always offers Generator/Barricade, the third Generator/Smelter; later sites roll random pairs.</p>
+<table>
+<tr><th>Building</th><th>Role</th><th>Cost</th></tr>
+<tr><td><img class="sprite" src="img/f/building_generator.png" alt="Generator"> <strong>Generator</strong></td><td>+1.0 energy per 10 s. The economy's heart - build several.</td><td>1 Fe + 6 S</td></tr>
+<tr><td><img class="sprite" src="img/f/building_smelter.png" alt="Smelter"> <strong>Smelter</strong></td><td>Preferred iron drop-off (Harvesters walk shorter routes).</td><td>3 E + 2 Fe + 5 S</td></tr>
+<tr><td><img class="sprite" src="img/f/building_factory.png" alt="Factory"> <strong>Factory</strong></td><td>Produces drones: Q/W/E/R = Harvester/Patrol/Vanguard/Titan (~15-20 s each).</td><td>14 S</td></tr>
+<tr><td><img class="sprite" src="img/f/building_turret.png" alt="Turret"> <strong>Turret</strong></td><td>Defensive laser: dmg 14, needs a line of fire.</td><td>5 E + 10 Fe</td></tr>
+<tr><td><img class="sprite" src="img/f/building_wall.png" alt="Barricade"> <strong>Barricade</strong></td><td>Cheap 90 HP wall; buys time and redirects attackers.</td><td>3 Fe</td></tr>
+</table>
+
+<h2 id="enemies">Enemies &amp; how waves work</h2>
+<p>The Mutant base spawns attack waves that pick a valuable, wounded or nearby target. Its <strong>attack budget grows forever</strong> - roughly +1 every 2.2 minutes, faster on higher difficulties - and stronger units join over time. Standing still is losing slowly.</p>
+<table>
+<tr><th>Enemy</th><th>Notes</th></tr>
+<tr><td><img class="sprite" src="img/f/mutant_warrior.png" alt="Warrior"> <strong>Mutant warrior</strong></td><td>Weak melee swarm unit (15 HP).</td></tr>
+<tr><td><img class="sprite" src="img/f/mutant_warlord.png" alt="Warlord"> <strong>Mutant warlord</strong></td><td>Tougher melee (25 HP, 8 dmg); appears as the base levels up.</td></tr>
+<tr><td><img class="sprite" src="img/f/mutant_hunter.png" alt="Hunter"> <strong>Mutant hunter</strong></td><td>Archer, range 120.</td></tr>
+<tr><td><img class="sprite" src="img/f/mutant_gunner.png" alt="Gunner"> <strong>Mutant gunner</strong></td><td>Ranged 160, 6 dmg; joins later waves.</td></tr>
+<tr><td><img class="sprite wide" src="img/f/jeep.png" alt="Jeep"> <strong>Jeep</strong></td><td>Base guardian: 140 HP, range 230, 3-shot bursts. Two of them defend the Mutant base.</td></tr>
+<tr><td><img class="sprite wide" src="img/f/mutant_base.png" alt="Mutant base"> <strong>Mutant base</strong></td><td>300 HP. Kill it and you win.</td></tr>
+</table>
+
+<h2 id="strategy">How to actually win on Easy</h2>
+<div class="card">
+<h3 style="margin-top:0">Opening (minutes 0-3)</h3>
+<p>Dig the nearest <strong>green block first</strong> - it always hides a free Harvester. Then dig toward iron (purple) and grab the free Patrol bot when you see it. Keep one eye on energy: every dig costs 2, so don't spam.</p>
+<h3>Economy (minutes 3-8)</h3>
+<p>Build a <strong>Generator</strong> on your first building site, a <strong>Smelter</strong> near your iron, then a <strong>Factory</strong>. Two or three Harvesters keep iron flowing. Add a second Generator before you mass units - upkeep starvation is how most runs die.</p>
+<h3>Army (minutes 8-15)</h3>
+<p>Queue Patrols for defense and Vanguards to escort your Core. A Titan or two is your siege train. A Repair drone (from green blocks) behind the army doubles its life. Walls and a Turret on the approach paths blunt the waves you can't fight.</p>
+<h3>The push (before minute ~20)</h3>
+<p>Don't wait. Waves scale forever; the Mutant base does not get easier. Walk your Core east with Vanguards and Titans, focus the Jeeps, then burn the 300 HP base. Keep the Core behind the Titans - if it dies, the run ends.</p>
+</div>
+
+<h2 id="faq">FAQ - the things that take hours to learn</h2>
+<div class="card">
+<p><strong>Why can't I dig this block?</strong> It must touch already-open space, cost 2 energy (white rock is free), and the outer border is undiggable.</p>
+<p><strong>Why can't I build?</strong> Buildings go only on pale hard-terrain cells, and each cell offers just two options (Q and W).</p>
+<p><strong>Why is my energy always zero?</strong> Upkeep exceeds income. Build another Generator and stop producing units for a while.</p>
+<p><strong>Where do I get iron?</strong> Purple blocks hide deposits; Harvesters collect automatically and prefer delivering to a Smelter.</p>
+<p><strong>How do I control my army?</strong> You don't, directly. Patrols guard the base area, Vanguards follow your Core - so the Core's position <em>is</em> your army command.</p>
+<p><strong>Is surviving 10 minutes a win?</strong> No. In the Kaggle Generalist Gaming Agent competition the score is survival time, but in the game itself only destroying the Mutant base wins.</p>
+</div>
+
+</main>
+<footer>
+  <p>Game: <a href="https://quasilyte.itch.io/cavebots">CaveBots</a> by Iskander (quasilyte), a Ludum Dare 54 entry, MIT license - <a href="https://github.com/quasilyte/cavebots-game">source</a>, served here unmodified (pinned commit 15fb598, Go 1.20.8 wasm build, LICENSE included). Rules verified against the source. Guide and page assembled by <a href="https://www.instinct.com">Instinct</a> at Navneet Prabhat's direction. Made as a companion to the Kaggle <a href="https://www.kaggle.com/competitions/generalist-gaming-agent">Generalist Gaming Agent</a> competition.</p>
+</footer>
+</body>
+</html>

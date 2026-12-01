@@ -61,6 +61,7 @@ window.GGReplay = (function () {
       }
 
       function ready() {
+        if (frames[0] && frames[0].naturalWidth) { canvas.width = frames[0].naturalWidth; canvas.height = frames[0].naturalHeight; }
         slider.max = frames.length - 1;
         slider.disabled = false;
         playBtn.disabled = false;

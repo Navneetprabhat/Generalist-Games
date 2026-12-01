@@ -153,6 +153,14 @@
     root.appendChild(actions);
 
     document.body.appendChild(root);
+
+    // Stay out of the way while the Run stats panel is open.
+    var bar = document.getElementById('bar');
+    if (bar && window.MutationObserver) {
+      var sync = function () { root.style.display = bar.classList.contains('open') ? 'none' : ''; };
+      new MutationObserver(sync).observe(bar, { attributes: true, attributeFilter: ['class'] });
+      sync();
+    }
   }
 
   function makeButton(frame, def, big) {

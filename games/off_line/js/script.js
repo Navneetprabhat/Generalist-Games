@@ -19,6 +19,8 @@ const lineDamage = 0.2
 const potionHealth = 8
 var speed = 4
 var score = 0
+var endWrote = false
+var endN = 0
 
 var g = ga(w, w, setup)
 g.start()
@@ -245,7 +247,12 @@ function play() {
 function end() {
   gameScene.visible = false
 
-  try { window.__offline_result = JSON.stringify({score: Math.floor(score / 10), duration_s: Math.floor(score / 10), highscore: Number(highScore), when: Date.now()}); } catch (e) {}
+  // Write the run result once per game over (this state runs every frame).
+  if (!endWrote) {
+    endWrote = true
+    endN += 1
+    try { window.__offline_result = JSON.stringify({score: Math.floor(score / 10), duration_s: Math.floor(score / 10), highscore: Number(highScore), n: endN, when: Date.now()}); } catch (e) {}
+  }
 
   startScoreText.content = "Score: " + Math.floor(score / 10)
   startHighScoreText.content = "Highscore: " + highScore
@@ -261,6 +268,7 @@ function end() {
 function reset() {
   score = 0
   speed = 4
+  endWrote = false
   courseState = COURSE_SEED
 
   // Reset obstacles

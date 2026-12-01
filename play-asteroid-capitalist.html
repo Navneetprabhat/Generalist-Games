@@ -24,7 +24,7 @@
 </style>
 </head>
 <body>
-<div id="gamewrap"><iframe id="gameframe" src="games/asteroid_capitalist/index.html?v=5" title="Asteroid Capitalist game" allowfullscreen></iframe></div>
+<div id="gamewrap"><iframe id="gameframe" src="games/asteroid_capitalist/index.html?v=6" title="Asteroid Capitalist game" allowfullscreen></iframe></div>
 <div id="bar">
   <div id="barhead" onclick="document.getElementById('bar').classList.toggle('open')">
     <h2>Run stats</h2><span class="toggle">click to expand / collapse</span>
@@ -35,59 +35,27 @@
     <div id="history"></div>
   </div>
 </div>
+<script src="assets/run-stats.js?v=3"></script>
 <script>
 (function () {
-  var frame = document.getElementById('gameframe');
   var seen = null;
-
-  function fmt(s) {
-    var m = Math.floor(s / 60), r = s % 60;
-    return m + ':' + ('0' + r).slice(-2);
-  }
-
-  function load() {
-    try { return JSON.parse(localStorage.getItem('gga_asteroid_runs') || '[]'); }
-    catch (e) { return []; }
-  }
-
-  function render() {
-    var runs = load();
-    var cur = runs.length ? runs[runs.length - 1] : null;
-    var el = document.getElementById('current');
-    if (cur) {
-      document.getElementById('noresult').style.display = 'none';
-      el.innerHTML = '<table><tr><th>Last run</th><th>Earnings</th><th>Time flown</th></tr>' +
-        '<tr><td></td><td>$ ' + cur.score + '</td><td>' + fmt(cur.duration_s) + '</td></tr></table>';
-    }
-    if (runs.length > 1) {
-      var h = '<table><tr><th>#</th><th>Earnings</th><th>Time flown</th><th>When</th></tr>';
-      for (var i = runs.length - 1; i >= 0; i--) {
-        var r = runs[i];
-        h += '<tr><td>' + (i + 1) + '</td><td>$ ' + r.score + '</td><td>' + fmt(r.duration_s) +
-             '</td><td>' + new Date(r.when).toLocaleString() + '</td></tr>';
-      }
-      document.getElementById('history').innerHTML = '<p style="color:var(--dim);margin:14px 0 4px">Run history</p>' + h + '</table>';
-    }
-  }
-
-  setInterval(function () {
-    try {
-      var w = frame.contentWindow;
-      if (!w || !w.__asteroid_result) return;
-      if (w.__asteroid_result === seen) return;
+  GGStats.mount({
+    key: 'gga_asteroid_runs',
+    emptyText: 'Finish a run (win or lose) and your stats appear here. Stats stay in this browser.',
+    columns: [
+      { label: 'Earnings', value: function (r) { return '$ ' + r.score; } },
+      { label: 'Time flown', value: function (r) { return GGStats.fmtTime(r.duration_s); } },
+      { label: 'Kills', value: function (r) { return r.kills; } },
+      { label: 'Shots', value: function (r) { return r.shots; } },
+      { label: 'Accuracy', value: function (r) { return r.shots ? Math.min(100, Math.round(100 * r.kills / r.shots)) + '%' : undefined; } },
+      { label: 'Lives lost', value: function (r) { return r.lives_lost; } }
+    ],
+    watch: function (w, emit) {
+      if (!w.__asteroid_result || w.__asteroid_result === seen) return;
       seen = w.__asteroid_result;
-      var r = JSON.parse(w.__asteroid_result);
-      r.when = Date.now();
-      var runs = load();
-      runs.push(r);
-      if (runs.length > 50) runs = runs.slice(-50);
-      localStorage.setItem('gga_asteroid_runs', JSON.stringify(runs));
-      render();
-      document.getElementById('bar').classList.add('open');
-    } catch (e) { /* cross-frame or parse hiccup; retry next tick */ }
-  }, 2000);
-
-  render();
+      emit(JSON.parse(w.__asteroid_result));
+    }
+  });
 })();
 </script>
 <script>

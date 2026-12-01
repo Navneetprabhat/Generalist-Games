@@ -35,61 +35,29 @@
     <div id="history"></div>
   </div>
 </div>
+<script src="assets/run-stats.js?v=3"></script>
 <script>
 (function () {
-  var frame = document.getElementById('gameframe');
   var seen = null;
-
-  function fmt(s) {
-    var m = Math.floor(s / 60), r = s % 60;
-    return m + ':' + ('0' + r).slice(-2);
-  }
-
-  function load() {
-    try { return JSON.parse(localStorage.getItem('gga_cavebots_runs') || '[]'); }
-    catch (e) { return []; }
-  }
-
-  function render() {
-    var runs = load();
-    var cur = runs.length ? runs[runs.length - 1] : null;
-    var el = document.getElementById('current');
-    if (cur) {
-      document.getElementById('noresult').style.display = 'none';
-      el.innerHTML = '<table><tr><th>Last run</th><th>Result</th><th>Time</th><th>Tiles dug</th><th>Bots built</th><th>Difficulty</th></tr>' +
-        '<tr><td></td><td>' + (cur.victory ? 'Victory' : 'Defeat') + '</td><td>' + fmt(cur.duration_s) +
-        '</td><td>' + cur.tiles_dug + '</td><td>' + cur.bots_created + '</td><td>' + cur.difficulty + '</td></tr></table>';
-    }
-    if (runs.length > 1) {
-      var h = '<table><tr><th>#</th><th>Result</th><th>Time</th><th>Tiles dug</th><th>Bots built</th><th>Difficulty</th><th>When</th></tr>';
-      for (var i = runs.length - 1; i >= 0; i--) {
-        var r = runs[i];
-        h += '<tr><td>' + (i + 1) + '</td><td>' + (r.victory ? 'Victory' : 'Defeat') + '</td><td>' + fmt(r.duration_s) +
-             '</td><td>' + r.tiles_dug + '</td><td>' + r.bots_created + '</td><td>' + r.difficulty +
-             '</td><td>' + new Date(r.when).toLocaleString() + '</td></tr>';
-      }
-      document.getElementById('history').innerHTML = '<p style="color:var(--dim);margin:14px 0 4px">Run history</p>' + h + '</table>';
-    }
-  }
-
-  setInterval(function () {
-    try {
-      var w = frame.contentWindow;
-      if (!w || !w.__cavebots_result) return;
-      if (w.__cavebots_result === seen) return;
+  GGStats.mount({
+    key: 'gga_cavebots_runs',
+    emptyText: 'Finish a run (win or lose) and your stats appear here. Stats stay in this browser.',
+    columns: [
+      { label: 'Result', value: function (r) { return r.victory ? 'Victory' : 'Defeat'; } },
+      { label: 'Time', value: function (r) { return GGStats.fmtTime(r.duration_s); } },
+      { label: 'Tiles dug', value: function (r) { return r.tiles_dug; } },
+      { label: 'Bots built', value: function (r) { return r.bots_created; } },
+      { label: 'Enemy bots killed', value: function (r) { return r.enemy_bots_killed; } },
+      { label: 'Peak enemy bots', value: function (r) { return r.peak_enemy_bots; } },
+      { label: 'Peak own bots', value: function (r) { return r.peak_player_bots; } },
+      { label: 'Difficulty', value: function (r) { return r.difficulty; } }
+    ],
+    watch: function (w, emit) {
+      if (!w.__cavebots_result || w.__cavebots_result === seen) return;
       seen = w.__cavebots_result;
-      var r = JSON.parse(w.__cavebots_result);
-      r.when = Date.now();
-      var runs = load();
-      runs.push(r);
-      if (runs.length > 50) runs = runs.slice(-50);
-      localStorage.setItem('gga_cavebots_runs', JSON.stringify(runs));
-      render();
-      document.getElementById('bar').classList.add('open');
-    } catch (e) { /* cross-frame or parse hiccup; retry next tick */ }
-  }, 2000);
-
-  render();
+      emit(JSON.parse(w.__cavebots_result));
+    }
+  });
 })();
 </script>
 <script>

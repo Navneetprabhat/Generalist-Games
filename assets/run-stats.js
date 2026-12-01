@@ -98,7 +98,7 @@ window.GGStats = (function () {
         if (!w) return;
         cfg.watch(w, emit);
       } catch (e) { /* cross-frame hiccup; retry next tick */ }
-    }, 2000);
+    }, cfg.pollMs || 2000);
 
     render();
   }

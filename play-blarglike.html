@@ -35,67 +35,38 @@
     <div id="history"></div>
   </div>
 </div>
+<script src="assets/run-stats.js?v=3"></script>
 <script>
 (function () {
-  var frame = document.getElementById('gameframe');
-  var runActive = false, runStart = 0, lastScore = 0, lastFloor = 0;
-
-  function fmt(s) {
-    var m = Math.floor(s / 60), r = Math.round(s % 60);
-    return m + ':' + ('0' + r).slice(-2);
-  }
-
-  function load() {
-    try { return JSON.parse(localStorage.getItem('gga_blarglike_runs') || '[]'); }
-    catch (e) { return []; }
-  }
-
-  function render() {
-    var runs = load();
-    var cur = runs.length ? runs[runs.length - 1] : null;
-    var el = document.getElementById('current');
-    if (cur) {
-      document.getElementById('noresult').style.display = 'none';
-      el.innerHTML = '<table><tr><th>Last run</th><th>Score</th><th>Floor</th><th>Time</th></tr>' +
-        '<tr><td></td><td>' + cur.score + '</td><td>' + cur.floor + '</td><td>' + fmt(cur.duration_s) + '</td></tr></table>';
-    }
-    if (runs.length > 1) {
-      var h = '<table><tr><th>#</th><th>Score</th><th>Floor</th><th>Time</th><th>When</th></tr>';
-      for (var i = runs.length - 1; i >= 0; i--) {
-        var r = runs[i];
-        h += '<tr><td>' + (i + 1) + '</td><td>' + r.score + '</td><td>' + r.floor +
-             '</td><td>' + fmt(r.duration_s) + '</td><td>' + new Date(r.when).toLocaleString() + '</td></tr>';
-      }
-      document.getElementById('history').innerHTML = '<p style="color:var(--dim);margin:14px 0 4px">Run history</p>' + h + '</table>';
-    }
-  }
-
-  setInterval(function () {
-    try {
-      var w = frame.contentWindow;
-      if (!w || !w.global) return;
+  var active = false, t0 = 0, peakScore = 0, floor = 1, scoreGains = 0, minBattery = 99, lastScore = 0;
+  GGStats.mount({
+    key: 'gga_blarglike_runs', pollMs: 500,
+    emptyText: 'Finish a run (win or lose) and your stats appear here. Stats stay in this browser.',
+    columns: [
+      { label: 'Score', value: function (r) { return r.score; } },
+      { label: 'Floor', value: function (r) { return r.floor; } },
+      { label: 'Time', value: function (r) { return GGStats.fmtTime(r.duration_s); } },
+      { label: 'Score gains', value: function (r) { return r.score_gains; } },
+      { label: 'Lowest battery', value: function (r) { return r.min_battery; } }
+    ],
+    watch: function (w, emit) {
       var g = w.global;
-      var battery = +g._59, score = +g.__8, floor = +g._a9;
+      if (!g) return;
+      var battery = +g._59, score = +g.__8, fl = +g._a9;
       if (!(battery >= 0) || !(score >= 0)) return;
-      if (!runActive && battery > 0) { runActive = true; runStart = Date.now(); lastScore = score; lastFloor = floor; }
-      if (runActive) {
-        if (score > lastScore) lastScore = score;
-        if (floor > lastFloor) lastFloor = floor;
-        if (battery <= 0) {
-          runActive = false;
-          var r = { score: lastScore, floor: lastFloor, duration_s: Math.round((Date.now() - runStart) / 100) / 10, when: Date.now() };
-          var runs = load();
-          runs.push(r);
-          if (runs.length > 50) runs = runs.slice(-50);
-          localStorage.setItem('gga_blarglike_runs', JSON.stringify(runs));
-          render();
-          document.getElementById('bar').classList.add('open');
-        }
+      if (!active && battery > 0) { active = true; t0 = Date.now(); peakScore = score; lastScore = score; floor = fl; scoreGains = 0; minBattery = battery; }
+      if (!active) return;
+      if (score > lastScore) scoreGains++;
+      lastScore = score;
+      if (score > peakScore) peakScore = score;
+      if (fl > floor) floor = fl;
+      if (battery < minBattery) minBattery = battery;
+      if (battery <= 0) {
+        active = false;
+        emit({ score: peakScore, floor: floor, duration_s: Math.round((Date.now() - t0) / 100) / 10, score_gains: scoreGains, min_battery: 0 });
       }
-    } catch (e) { /* retry next tick */ }
-  }, 2000);
-
-  render();
+    }
+  });
 })();
 </script>
 <script>

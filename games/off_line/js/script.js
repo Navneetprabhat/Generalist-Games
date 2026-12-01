@@ -4,6 +4,8 @@ var gameScene
 var startScene
 var player
 var playerHit
+var potionsCollected = 0
+var obstacleHits = 0
 var obstacles
 var potions
 var line
@@ -153,6 +155,7 @@ function play() {
     if (o.y > g.canvas.height + o.height) {
       o.x = courseInt(w / 4, w - w / 4)
       o.y = courseInt(-o.halfHeight * 20, -o.halfHeight)
+      o._counted = false
     }
 
     g.move(o)
@@ -160,6 +163,7 @@ function play() {
     // Check for collision between obstacle and player
     if (g.hitTestRectangle(player, o)) {
       playerHit = true
+      if (!o._counted) { o._counted = true; obstacleHits++ }
     }
 
     // Speed up
@@ -180,6 +184,7 @@ function play() {
 
     // Check for collision between potion and player
     if (g.hitTestRectangle(player, p)) {
+      potionsCollected++
       if (wobble) {
         g.tweens = []
         wobble.tweens = []
@@ -251,7 +256,7 @@ function end() {
   if (!endWrote) {
     endWrote = true
     endN += 1
-    try { window.__offline_result = JSON.stringify({score: Math.floor(score / 10), duration_s: Math.floor(score / 10), highscore: Number(highScore), n: endN, when: Date.now()}); } catch (e) {}
+    try { window.__offline_result = JSON.stringify({score: Math.floor(score / 10), duration_s: Math.floor(score / 10), highscore: Number(highScore), n: endN, when: Date.now(), potions: potionsCollected, obstacle_hits: obstacleHits}); } catch (e) {}
   }
 
   startScoreText.content = "Score: " + Math.floor(score / 10)
@@ -269,6 +274,9 @@ function reset() {
   score = 0
   speed = 4
   endWrote = false
+  potionsCollected = 0
+  obstacleHits = 0
+  obstacles.forEach((o) => { o._counted = false })
   courseState = COURSE_SEED
 
   // Reset obstacles

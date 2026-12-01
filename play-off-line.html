@@ -24,7 +24,7 @@
 </style>
 </head>
 <body>
-<div id="gamewrap"><iframe id="gameframe" src="games/off_line/?v=6" title="Off Line game" allowfullscreen></iframe></div>
+<div id="gamewrap"><iframe id="gameframe" src="games/off_line/?v=7" title="Off Line game" allowfullscreen></iframe></div>
 <div id="bar">
   <div id="barhead" onclick="document.getElementById('bar').classList.toggle('open')">
     <h2>Run stats</h2><span class="toggle">click to expand / collapse</span>
@@ -35,59 +35,26 @@
     <div id="history"></div>
   </div>
 </div>
+<script src="assets/run-stats.js?v=1"></script>
 <script>
 (function () {
-  var frame = document.getElementById('gameframe');
   var seen = null;
-
-  function fmt(s) {
-    var m = Math.floor(s / 60), r = s % 60;
-    return m + ':' + ('0' + r).slice(-2);
-  }
-
-  function load() {
-    try { return JSON.parse(localStorage.getItem('gga_offline_runs') || '[]'); }
-    catch (e) { return []; }
-  }
-
-  function render() {
-    var runs = load();
-    var cur = runs.length ? runs[runs.length - 1] : null;
-    var el = document.getElementById('current');
-    if (cur) {
-      document.getElementById('noresult').style.display = 'none';
-      el.innerHTML = '<table><tr><th>Last run</th><th>Score</th><th>Time on the line</th><th>Best</th></tr>' +
-        '<tr><td></td><td>' + cur.score + '</td><td>' + fmt(cur.duration_s) + '</td><td>' + cur.highscore + '</td></tr></table>';
-    }
-    if (runs.length > 1) {
-      var h = '<table><tr><th>#</th><th>Score</th><th>Time on the line</th><th>Best</th><th>When</th></tr>';
-      for (var i = runs.length - 1; i >= 0; i--) {
-        var r = runs[i];
-        h += '<tr><td>' + (i + 1) + '</td><td>' + r.score + '</td><td>' + fmt(r.duration_s) +
-             '</td><td>' + r.highscore + '</td><td>' + new Date(r.when).toLocaleString() + '</td></tr>';
-      }
-      document.getElementById('history').innerHTML = '<p style="color:var(--dim);margin:14px 0 4px">Run history</p>' + h + '</table>';
-    }
-  }
-
-  setInterval(function () {
-    try {
-      var w = frame.contentWindow;
-      if (!w || !w.__offline_result) return;
-      if (w.__offline_result === seen) return;
+  GGStats.mount({
+    key: 'gga_offline_runs',
+    emptyText: 'Finish a run (win or lose) and your stats appear here. Stats stay in this browser.',
+    columns: [
+      { label: 'Score', value: function (r) { return r.score; } },
+      { label: 'Time on the line', value: function (r) { return GGStats.fmtTime(r.duration_s); } },
+      { label: 'Potions', value: function (r) { return r.potions; } },
+      { label: 'Obstacle hits', value: function (r) { return r.obstacle_hits; } },
+      { label: 'Best', value: function (r) { return r.highscore; } }
+    ],
+    watch: function (w, emit) {
+      if (!w.__offline_result || w.__offline_result === seen) return;
       seen = w.__offline_result;
-      var r = JSON.parse(w.__offline_result);
-      r.when = Date.now();
-      var runs = load();
-      runs.push(r);
-      if (runs.length > 50) runs = runs.slice(-50);
-      localStorage.setItem('gga_offline_runs', JSON.stringify(runs));
-      render();
-      document.getElementById('bar').classList.add('open');
-    } catch (e) { /* cross-frame or parse hiccup; retry next tick */ }
-  }, 2000);
-
-  render();
+      emit(JSON.parse(w.__offline_result));
+    }
+  });
 })();
 </script>
 <script>

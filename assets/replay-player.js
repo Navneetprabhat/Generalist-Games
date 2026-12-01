@@ -40,7 +40,7 @@ window.GGReplay = (function () {
       var logRows = run.log.map(function (e) {
         var d = document.createElement('div');
         d.className = 'rp-logrow';
-        d.textContent = e.t.toFixed(1) + 's  score ' + e.score + '  hp ' + e.hp + '  ' + e.action;
+        d.textContent = e.t.toFixed(1) + 's  score ' + e.score + '  ' + (run.hp_label || 'health') + ' ' + e.hp + '  ' + e.action;
         logEl.appendChild(d);
         return d;
       });
@@ -51,7 +51,7 @@ window.GGReplay = (function () {
         if (frames[i] && frames[i].complete) ctx.drawImage(frames[i], 0, 0, canvas.width, canvas.height);
         var e = run.log[i];
         if (e) {
-          readout.textContent = 'score ' + e.score + '  |  health ' + e.hp + '  |  ' + e.action;
+          readout.textContent = 'score ' + e.score + '  |  ' + (run.hp_label || 'health') + ' ' + e.hp + '  |  ' + e.action;
           timeEl.textContent = e.t.toFixed(1) + 's / ' + run.log[run.log.length - 1].t.toFixed(1) + 's';
           logRows.forEach(function (d, j) { d.classList.toggle('on', j === i); });
           var row = logRows[i];

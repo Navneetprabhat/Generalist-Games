@@ -36,6 +36,15 @@
   </div>
 </div>
 <script src="assets/run-stats.js?v=3"></script>
+<script src="assets/record-run.js?v=1"></script>
+<script>
+GGRecord.mount({
+  game: 'Asteroid Capitalist', title: 'Asteroid Capitalist - a human run', hpLabel: 'lives',
+  state: function (w) { try { var A = w.__asteroid; return (A && A.store) ? { score: A.store.score } : null; } catch (e) { return null; } },
+  result: function (w) { try { return w.__asteroid_result ? JSON.parse(w.__asteroid_result) : null; } catch (e) { return null; } }
+});
+</script>
+
 <script>
 (function () {
   var seen = null;

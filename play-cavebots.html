@@ -24,7 +24,7 @@
 </style>
 </head>
 <body>
-<div id="gamewrap"><iframe id="gameframe" src="games/cavebots/?v=8" title="Cavebots game" allowfullscreen></iframe></div>
+<div id="gamewrap"><iframe id="gameframe" src="games/cavebots/?v=9" title="Cavebots game" allowfullscreen></iframe></div>
 <div id="bar">
   <div id="barhead" onclick="document.getElementById('bar').classList.toggle('open')">
     <h2>Run stats</h2><a href="replay-cavebots.html" style="font-size:13px">watch a bot run</a><span class="toggle">click to expand / collapse</span>
@@ -36,6 +36,22 @@
   </div>
 </div>
 <script src="assets/run-stats.js?v=3"></script>
+<script src="assets/record-run.js?v=1"></script>
+<script>
+GGRecord.mount({
+  game: 'Cavebots', title: 'Cavebots - a human run', hpLabel: 'core hp',
+  state: function (w) { try { var s = JSON.parse(w.__cavebots_state || 'null'); return s && { score: s.iron, hp: Math.round(s.coreHP) }; } catch (e) { return null; } },
+  result: function (w) { try { return w.__cavebots_result ? JSON.parse(w.__cavebots_result) : null; } catch (e) { return null; } },
+  worldOf: function (w, cx, cy) {
+    var s = JSON.parse(w.__cavebots_state || 'null');
+    var c = w.document.querySelector('canvas');
+    if (!s || !c) return null;
+    var r = c.getBoundingClientRect();
+    return { x: Math.round(s.camX + (cx - r.left) * c.width / r.width), y: Math.round(s.camY + (cy - r.top) * c.height / r.height) };
+  }
+});
+</script>
+
 <script>
 (function () {
   var seen = null;

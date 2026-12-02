@@ -36,6 +36,15 @@
   </div>
 </div>
 <script src="assets/run-stats.js?v=3"></script>
+<script src="assets/record-run.js?v=1"></script>
+<script>
+GGRecord.mount({
+  game: 'Off Line', title: 'Off Line - a human run', hpLabel: 'hits',
+  state: function () { return null; }, // no live state: recording starts on the first key/click
+  result: function (w) { try { return w.__offline_result ? JSON.parse(w.__offline_result) : null; } catch (e) { return null; } }
+});
+</script>
+
 <script>
 (function () {
   var seen = null;

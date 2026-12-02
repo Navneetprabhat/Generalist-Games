@@ -1,0 +1,149 @@
+// GGRecord: records the player's own run on a play page into the gg-replay/1
+// format (frames + a log of the player's actions), downloadable as one JSON
+// that loads on any replay page ("Load replay file").
+(function () {
+  window.GGRecord = {
+    mount: function (cfg) {
+      var frame = document.getElementById(cfg.iframeId || 'gameframe');
+      function W() { return frame.contentWindow; }
+      var S = fresh();
+      function fresh() {
+        return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0 };
+      }
+
+      // --- UI: a Download replay button in the bar head ---
+      var head = document.getElementById('barhead');
+      var btn = document.createElement('a');
+      btn.className = 'btn';
+      btn.style.cssText = 'font-size:13px;color:var(--accent);border:1px solid var(--edge);border-radius:6px;padding:2px 10px;cursor:pointer;text-decoration:none';
+      btn.textContent = 'Download replay';
+      btn.addEventListener('click', function (e) { e.stopPropagation(); });
+      var status = document.createElement('span');
+      status.style.cssText = 'font-size:12px;color:var(--dim)';
+      if (head) {
+        head.insertBefore(status, head.querySelector('.toggle'));
+        head.insertBefore(btn, status);
+      }
+
+      function filename() {
+        return (cfg.game || 'game').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-human-run.json';
+      }
+      btn.addEventListener('click', function () {
+        var run = {
+          format: 'gg-replay/1',
+          game: cfg.game,
+          title: cfg.title || (cfg.game + ' - a human run'),
+          recorded: new Date().toISOString().slice(0, 10),
+          fps: 5,
+          hp_label: cfg.hpLabel,
+          result: S.result,
+          log: S.log,
+          frames: S.frames.map(function (f) { return f.img; })
+        };
+        var blob = new Blob([JSON.stringify(run)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename();
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      });
+
+      // --- frame capture inside the iframe's rAF (WebGL canvas) ---
+      function capLoop() {
+        var w = W();
+        if (!w) return;
+        w.requestAnimationFrame(capLoop);
+        try {
+          if (!S.started || S.done || S.frames.length >= 1400) return;
+          var now = (Date.now() - S.t0) / 1000;
+          if (S.frames.length && now - S.frames[S.frames.length - 1].t < 0.19) return;
+          var c = w.document.querySelector('canvas');
+          if (!c || !c.width) return;
+          var shot = document.createElement('canvas');
+          var s = Math.min(1, 480 / c.width);
+          shot.width = Math.round(c.width * s); shot.height = Math.round(c.height * s);
+          var ctx = shot.getContext('2d');
+          ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, shot.width, shot.height);
+          ctx.drawImage(c, 0, 0, shot.width, shot.height);
+          S.frames.push({ t: Math.round(now * 10) / 10, img: shot.toDataURL('image/jpeg', 0.5) });
+        } catch (e) {}
+      }
+
+      function snap() {
+        try { return cfg.state ? cfg.state(W()) : null; } catch (e) { return null; }
+      }
+      function log(action) {
+        if (!S.started || S.done || S.log.length >= 1600) return;
+        var st = snap() || {};
+        var e = { t: Math.round((Date.now() - S.t0) / 100) / 10, action: action };
+        if (st.score != null) e.score = st.score;
+        if (st.hp != null && st.hp >= 0) e.hp = st.hp;
+        S.log.push(e);
+      }
+
+      // --- input logging ---
+      function attachInput() {
+        var w = W();
+        var doc;
+        try { doc = w.document; } catch (e) { return false; }
+        if (!doc || doc.__ggrec) return !!doc.__ggrec;
+        doc.__ggrec = true;
+        doc.addEventListener('pointerdown', function (ev) {
+          if (!S.started) startNow();
+          var c = doc.querySelector('canvas');
+          var r = c ? c.getBoundingClientRect() : { left: 0, top: 0 };
+          var pt = { x: Math.round(ev.clientX - r.left), y: Math.round(ev.clientY - r.top) };
+          if (cfg.worldOf) {
+            try { var wp = cfg.worldOf(w, ev.clientX, ev.clientY); if (wp) pt = wp; } catch (e) {}
+          }
+          log((ev.button === 2 ? 'right-click' : 'left-click') + ' (' + pt.x + ', ' + pt.y + ')');
+        }, true);
+        doc.addEventListener('keydown', function (ev) {
+          if (!S.started) startNow();
+          var k = ev.key || ev.code || '';
+          if (k && k.length <= 12) log('key ' + k);
+        }, true);
+        return true;
+      }
+
+      function startNow() {
+        if (S.done) S = fresh();
+        if (S.started) return;
+        S.started = true; S.t0 = Date.now();
+      }
+
+      // --- lifecycle poll: detect run start (via state) and run end ---
+      setInterval(function () {
+        var w = W();
+        if (!w) return;
+        attachInput();
+        try {
+          if (!S.started && cfg.state && cfg.state(w)) startNow();
+          if (S.started && !S.done && cfg.result) {
+            var r = cfg.result(w);
+            if (r) { S.done = true; S.result = r; log('run over'); }
+          }
+          // periodic status line so the log shows quiet stretches too
+          if (S.started && !S.done && Date.now() - S.lastStatus > 5000) {
+            S.lastStatus = Date.now();
+            log('status');
+          }
+          if (status) {
+            status.textContent = S.done
+              ? 'run recorded (' + S.frames.length + ' frames)'
+              : (S.started ? 'recording... ' + S.frames.length + ' frames' : 'plays are recorded');
+          }
+        } catch (e) {}
+      }, 500);
+
+      // kick the capture loop once the iframe exists
+      var kick = setInterval(function () {
+        if (W() && W().document) {
+          clearInterval(kick);
+          try { W().requestAnimationFrame(capLoop); } catch (e) {}
+        }
+      }, 500);
+    }
+  };
+})();

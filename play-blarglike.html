@@ -36,6 +36,36 @@
   </div>
 </div>
 <script src="assets/run-stats.js?v=3"></script>
+<script src="assets/record-run.js?v=1"></script>
+<script>
+GGRecord.mount({
+  game: 'Blarglike', title: 'Blarglike - a human run', hpLabel: 'battery',
+  state: function (w) {
+    try {
+      var g = w.global; if (!g) return null;
+      var b = +g._59, s = +g.__8;
+      if (!(b >= 0) || !(s >= 0)) return null;
+      return { score: s, hp: b };
+    } catch (e) { return null; }
+  },
+  result: function (w) {
+    try {
+      var g = w.global; if (!g) return null;
+      var b = +g._59, s = +g.__8, fl = +g._a9;
+      if (!(b >= 0) || !(s >= 0)) return null;
+      var st = this.__st || (this.__st = { active: false, peak: 0, floor: 1, t0: 0 });
+      if (!st.active && b > 0) { st.active = true; st.peak = s; st.floor = fl; st.t0 = Date.now(); }
+      if (st.active) {
+        if (s > st.peak) st.peak = s;
+        if (fl > st.floor) st.floor = fl;
+        if (b <= 0) { var out = { victory: false, score: st.peak, floor: st.floor, duration_s: Math.round((Date.now() - st.t0) / 100) / 10 }; st.active = false; return out; }
+      }
+      return null;
+    } catch (e) { return null; }
+  }
+});
+</script>
+
 <script>
 (function () {
   var active = false, t0 = 0, peakScore = 0, floor = 1, scoreGains = 0, minBattery = 99, lastScore = 0;

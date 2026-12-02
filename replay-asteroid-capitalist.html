@@ -31,15 +31,15 @@
 <body>
 <main>
   <h1>Asteroid Capitalist - a recorded bot run</h1>
-  <p class="sub">A bot plays <a href="play-asteroid-capitalist.html">Asteroid Capitalist</a>: kite the rival mining ships to keep them at firing range, aim at the nearest one and never stop shooting. Score is the bounty earned per kill. The policy code and the plain-language instruction that produced it live in the companion notebook (private draft). <a href="index.html">All games</a></p>
+  <p class="sub">A bot plays <a href="play-asteroid-capitalist.html">Asteroid Capitalist</a>, second version: survival first. It sidesteps incoming enemy fire, tucks behind rocks when under fire, fires only in short bursts when it is safe, and detours to pick up shields and double-shot drops. Score is the bounty earned per kill. The policy code and the plain-language instruction that produced it live in the companion notebook (private draft). <a href="index.html">All games</a></p>
   <div id="replay"></div>
   <h2 style="font-size:16px;color:var(--accent);margin:18px 0 4px">How the run ended</h2>
   <table id="rp-result"></table>
 </main>
 <script src="assets/replay-player.js?v=3"></script>
 <script>
-GGReplay.mount({ json: 'replays/asteroid-capitalist-run-1.json?v=1' });
-fetch('replays/asteroid-capitalist-run-1.json?v=1').then(function (r) { return r.json(); }).then(function (run) {
+GGReplay.mount({ json: 'replays/asteroid-capitalist-run-2.json?v=1' });
+fetch('replays/asteroid-capitalist-run-2.json?v=1').then(function (r) { return r.json(); }).then(function (run) {
   var r = run.result;
   var acc = r.shots ? Math.min(100, Math.round(100 * r.kills / r.shots)) + '%' : '-';
   document.getElementById('rp-result').innerHTML =

@@ -48,10 +48,21 @@ import json, base64, io
 from PIL import Image
 
 run = json.load(open('asteroid-capitalist-run-2.json'))
-frames = [Image.open(io.BytesIO(base64.b64decode((f['img'] if isinstance(f, dict) else f).split(',', 1)[1])))
-          for f in run['frames']]
+
+def frame_img(f):
+    src = f['img'] if isinstance(f, dict) else f
+    return Image.open(io.BytesIO(base64.b64decode(src.split(',', 1)[1])))
+
+frames = [frame_img(f) for f in run['frames']]
+# real per-frame timing when the file carries timestamps, else uniform fps
+if isinstance(run['frames'][0], dict) and 't' in run['frames'][0]:
+    ts = [f['t'] for f in run['frames']]
+    durations = [max(20, round((ts[i + 1] - ts[i]) * 1000)) for i in range(len(ts) - 1)]
+    durations.append(durations[-1])
+else:
+    durations = int(1000 / run['fps'])
 frames[0].save('run.gif', save_all=True, append_images=frames[1:],
-               duration=int(1000 / run['fps']), loop=0)
+               duration=durations, loop=0)
 ```
 
 ## Recording your own runs

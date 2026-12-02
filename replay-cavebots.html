@@ -31,7 +31,7 @@
 <body>
 <main>
   <h1>Cavebots - a recorded bot run</h1>
-  <p class="sub">A bot plays <a href="play-cavebots.html">Cavebots</a>: dig the nearest mountain tile that is safe to dig (preferring ones with loot), and retreat whenever a mutant gets close. The core cannot fight, so the colony falls when the mutants arrive. The policy code and the plain-language instruction that produced it live in the companion notebook (private draft). <a href="index.html">All games</a></p>
+  <p class="sub">A bot plays <a href="play-cavebots.html">Cavebots</a>, economy version: dig the green mountains first (they hide free bots - harvesters, generators, fighters), build power generators and smelters on flat tiles as early as possible, and only run when a mutant is right on top of the core. A strong early economy pays for the defense later. The policy code and the plain-language instruction that produced it live in the companion notebook (private draft). <a href="index.html">All games</a></p>
   <div id="replay"></div>
   <p class="sub" style="margin-top:6px">Replays are a single JSON file (<a href="replays/FORMAT.md">format</a>): download one, or load a file you recorded yourself.</p>
   <h2 style="font-size:16px;color:var(--accent);margin:18px 0 4px">How the run ended</h2>
@@ -39,8 +39,8 @@
 </main>
 <script src="assets/replay-player.js?v=4"></script>
 <script>
-GGReplay.mount({ json: 'replays/cavebots-run-1.json?v=2' });
-fetch('replays/cavebots-run-1.json?v=2').then(function (r) { return r.json(); }).then(function (run) {
+GGReplay.mount({ json: 'replays/cavebots-run-2.json' });
+fetch('replays/cavebots-run-2.json').then(function (r) { return r.json(); }).then(function (run) {
   var r = run.result;
   document.getElementById('rp-result').innerHTML =
     '<tr><th>Outcome</th><th>Survived</th><th>Tiles dug</th><th>Bots built</th><th>Mutants killed</th><th>Peak mutants</th></tr>' +

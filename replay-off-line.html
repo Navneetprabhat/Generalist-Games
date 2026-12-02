@@ -37,7 +37,7 @@
   <h2 style="font-size:16px;color:var(--accent);margin:18px 0 4px">How the run ended</h2>
   <table id="rp-result"></table>
 </main>
-<script src="assets/replay-player.js?v=4"></script>
+<script src="assets/replay-player.js?v=5"></script>
 <script>
 GGReplay.mount({ json: 'replays/off-line-run-1.json?v=2' });
 fetch('replays/off-line-run-1.json?v=2').then(function (r) { return r.json(); }).then(function (run) {
@@ -45,15 +45,6 @@ fetch('replays/off-line-run-1.json?v=2').then(function (r) { return r.json(); })
   document.getElementById('rp-result').innerHTML =
     '<tr><th>Score</th><th>Time on the line</th><th>Potions</th><th>Obstacle hits</th></tr>' +
     '<tr><td>' + r.score + '</td><td>' + r.duration_s + 's</td><td>' + r.potions + '</td><td>' + r.obstacle_hits + '</td></tr>';
-  var rows = document.querySelectorAll('.rp-logrow');
-  var slider = document.getElementById('rp-slider');
-  function mark() {
-    var i = +slider.value;
-    rows.forEach(function (el, j) { el.classList.toggle('on', j === i); });
-    if (rows[i]) rows[i].scrollIntoView({ block: 'nearest' });
-    requestAnimationFrame(mark);
-  }
-  requestAnimationFrame(mark);
 });
 </script>
 </body>

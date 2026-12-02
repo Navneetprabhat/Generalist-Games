@@ -1,6 +1,10 @@
 // GGRecord: records the player's own run on a play page into the gg-replay/1
 // format (frames + a log of the player's actions), downloadable as one JSON
 // that loads on any replay page ("Load replay file").
+//
+// v2: frames carry their real capture time ({t, img}) so playback matches how
+// long the run actually took even when the tab throttles rAF; capture rate is
+// ~10fps for smoother playback.
 (function () {
   window.GGRecord = {
     mount: function (cfg) {
@@ -34,11 +38,11 @@
           game: cfg.game,
           title: cfg.title || (cfg.game + ' - a human run'),
           recorded: new Date().toISOString().slice(0, 10),
-          fps: 5,
+          fps: 10,
           hp_label: cfg.hpLabel,
           result: S.result,
           log: S.log,
-          frames: S.frames.map(function (f) { return f.img; })
+          frames: S.frames.map(function (f) { return { t: f.t, img: f.img }; })
         };
         var blob = new Blob([JSON.stringify(run)], { type: 'application/json' });
         var a = document.createElement('a');
@@ -55,9 +59,9 @@
         if (!w) return;
         w.requestAnimationFrame(capLoop);
         try {
-          if (!S.started || S.done || S.frames.length >= 1400) return;
+          if (!S.started || S.done || S.frames.length >= 2400) return;
           var now = (Date.now() - S.t0) / 1000;
-          if (S.frames.length && now - S.frames[S.frames.length - 1].t < 0.19) return;
+          if (S.frames.length && now - S.frames[S.frames.length - 1].t < 0.09) return;
           var c = w.document.querySelector('canvas');
           if (!c || !c.width) return;
           var shot = document.createElement('canvas');
@@ -74,7 +78,7 @@
         try { return cfg.state ? cfg.state(W()) : null; } catch (e) { return null; }
       }
       function log(action) {
-        if (!S.started || S.done || S.log.length >= 1600) return;
+        if (!S.started || S.done || S.log.length >= 2400) return;
         var st = snap() || {};
         var e = { t: Math.round((Date.now() - S.t0) / 100) / 10, action: action };
         if (st.score != null) e.score = st.score;

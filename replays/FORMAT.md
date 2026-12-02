@@ -14,7 +14,7 @@ it again.
 | `game` | string | Game name, e.g. `"Asteroid Capitalist"`. |
 | `title` | string | Optional human-readable run title. |
 | `recorded` | string | Recording date, `YYYY-MM-DD`. |
-| `fps` | number | Frames per second the frames were captured at (usually 5). |
+| `fps` | number | Nominal capture rate in frames per second (usually 10). Frame timing is authoritative: see `frames` below. |
 | `hp_label` | string | What the `hp` log field means for this game (e.g. `"lives"`, `"battery"`, `"core hp"`). |
 | `result` | object | End-of-run summary. Keys vary by game (e.g. `score`, `kills`, `duration_s`, `victory`, `tiles_dug`). |
 | `log` | array | One entry per decision tick (see below). |
@@ -36,15 +36,19 @@ should ignore keys they do not know.
 
 ## `frames` entries
 
-Each frame is a JPEG-encoded screenshot as a `data:image/jpeg;base64,...` URL,
-captured at `fps` frames per second. Decode them in order for the animation:
+Each frame is either a JPEG-encoded screenshot as a `data:image/jpeg;base64,...`
+URL (older files, spaced at `fps`), or an object `{ t, img }` where `t` is the
+seconds since run start when the frame was captured and `img` is the JPEG data
+URL. Timed frames are authoritative: a browser tab that throttles
+`requestAnimationFrame` captures fewer frames than `fps`, so always play by
+`t` when it is present. Decode in order for the animation:
 
 ```python
 import json, base64, io
 from PIL import Image
 
 run = json.load(open('asteroid-capitalist-run-2.json'))
-frames = [Image.open(io.BytesIO(base64.b64decode(f.split(',', 1)[1])))
+frames = [Image.open(io.BytesIO(base64.b64decode((f['img'] if isinstance(f, dict) else f).split(',', 1)[1])))
           for f in run['frames']]
 frames[0].save('run.gif', save_all=True, append_images=frames[1:],
                duration=int(1000 / run['fps']), loop=0)

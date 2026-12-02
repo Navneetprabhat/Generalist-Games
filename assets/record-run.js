@@ -59,12 +59,20 @@
         if (!w) return;
         w.requestAnimationFrame(capLoop);
         try {
-          if (!S.started || S.done || S.frames.length >= 2400) return;
+          if (!S.started || S.done) return;
+          // long runs: when full, drop every second frame and halve the rate,
+          // so any run length fits with degrading time resolution
+          if (S.frames.length >= 2400) {
+            S.frames = S.frames.filter(function (_, i) { return i % 2 === 0; });
+            S.iv = (S.iv || 0.09) * 2;
+          }
           var now = (Date.now() - S.t0) / 1000;
-          if (S.frames.length && now - S.frames[S.frames.length - 1].t < 0.09) return;
+          if (S.frames.length && now - S.frames[S.frames.length - 1].t < (S.iv || 0.09)) return;
           var c = w.document.querySelector('canvas');
           if (!c || !c.width) return;
-          var shot = document.createElement('canvas');
+          // the scratch canvas must live in the iframe's document: WebGL frames
+          // read back blank when drawn into a canvas owned by another document
+          var shot = w.document.createElement('canvas');
           var s = Math.min(1, 480 / c.width);
           shot.width = Math.round(c.width * s); shot.height = Math.round(c.height * s);
           var ctx = shot.getContext('2d');

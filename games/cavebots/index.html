@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<script src="wasm_exec.js?v=7"></script>
+<script src="wasm_exec.js?v=8"></script>
 
 <script>
     function _localStorageAvailable() {
@@ -15,7 +15,7 @@
     }
 
     // main.wasm is split into parts (host upload limits); reassemble before instantiating.
-    const parts = ["wasmpartaa?v=7", "wasmpartab?v=7", "wasmpartac?v=7", "wasmpartad?v=7", "wasmpartae?v=7"];
+    const parts = ["wasmpart..?v=8", "wasmpart..?v=8", "wasmpart..?v=8", "wasmpart..?v=8", "wasmpart..?v=8"];
 
     async function fetchWasm() {
         const bufs = await Promise.all(parts.map(p => fetch(p).then(r => {

@@ -37,14 +37,16 @@
   <h2 style="font-size:16px;color:var(--accent);margin:18px 0 4px">How the run ended</h2>
   <table id="rp-result"></table>
 </main>
-<script src="assets/replay-player.js?v=5"></script>
+<script src="assets/replay-player.js?v=6"></script>
 <script>
-GGReplay.mount({ json: 'replays/blarglike-run-1.json?v=2' });
-fetch('replays/blarglike-run-1.json?v=2').then(function (r) { return r.json(); }).then(function (run) {
-  var r = run.result;
-  document.getElementById('rp-result').innerHTML =
-    '<tr><th>Score</th><th>Floor reached</th><th>Nutrients</th><th>Moves</th><th>Run time</th></tr>' +
-    '<tr><td>' + r.score + '</td><td>' + r.floor + '</td><td>' + r.nutrients + '</td><td>' + r.moves + '</td><td>' + r.duration_s + 's</td></tr>';
+GGReplay.mount({
+  json: 'replays/blarglike-run-1.json?v=2',
+  renderResult: function (run) {
+    var r = run.result;
+      if (!r) return '<tr><th>Run</th><td>not finished - this file has no end-of-run stats</td></tr>';
+      return '<tr><th>Score</th><th>Floor reached</th><th>Nutrients</th><th>Moves</th><th>Run time</th></tr>' +
+        '<tr><td>' + r.score + '</td><td>' + r.floor + '</td><td>' + r.nutrients + '</td><td>' + r.moves + '</td><td>' + r.duration_s + 's</td></tr>';
+  }
 });
 </script>
 </body>

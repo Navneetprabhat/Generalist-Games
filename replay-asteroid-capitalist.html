@@ -37,15 +37,17 @@
   <h2 style="font-size:16px;color:var(--accent);margin:18px 0 4px">How the run ended</h2>
   <table id="rp-result"></table>
 </main>
-<script src="assets/replay-player.js?v=5"></script>
+<script src="assets/replay-player.js?v=6"></script>
 <script>
-GGReplay.mount({ json: 'replays/asteroid-capitalist-run-2.json?v=1' });
-fetch('replays/asteroid-capitalist-run-2.json?v=1').then(function (r) { return r.json(); }).then(function (run) {
-  var r = run.result;
-  var acc = r.shots ? Math.min(100, Math.round(100 * r.kills / r.shots)) + '%' : '-';
-  document.getElementById('rp-result').innerHTML =
-    '<tr><th>Earnings</th><th>Time flown</th><th>Kills</th><th>Shots</th><th>Accuracy</th><th>Lives lost</th></tr>' +
-    '<tr><td>$ ' + r.score + '</td><td>' + r.duration_s + 's</td><td>' + r.kills + '</td><td>' + r.shots + '</td><td>' + acc + '</td><td>' + r.lives_lost + '</td></tr>';
+GGReplay.mount({
+  json: 'replays/asteroid-capitalist-run-2.json?v=1',
+  renderResult: function (run) {
+    var r = run.result;
+      if (!r) return '<tr><th>Run</th><td>not finished - this file has no end-of-run stats</td></tr>';
+      var acc = r.shots ? Math.min(100, Math.round(100 * r.kills / r.shots)) + '%' : '-';
+      return '<tr><th>Earnings</th><th>Time flown</th><th>Kills</th><th>Shots</th><th>Accuracy</th><th>Lives lost</th></tr>' +
+        '<tr><td>$ ' + r.score + '</td><td>' + r.duration_s + 's</td><td>' + r.kills + '</td><td>' + r.shots + '</td><td>' + acc + '</td><td>' + r.lives_lost + '</td></tr>';
+  }
 });
 </script>
 </body>

@@ -145,6 +145,10 @@
         resetState();
         currentRun = run;
         currentName = name || ((run.game || 'replay').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-run.json');
+        var rt = document.getElementById('rp-result');
+        if (rt && typeof cfg.renderResult === 'function') {
+          try { rt.innerHTML = cfg.renderResult(run); } catch (e) { rt.innerHTML = ''; }
+        }
         playBtn.disabled = true;
         slider.disabled = true;
         downloadBtn.disabled = true;

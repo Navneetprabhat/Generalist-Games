@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asteroid Capitalist - recorded bot run - Generalist Gaming Agents</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --edge:#2b3542; --text:#d7e0e8; --dim:#8b98a5; --accent:#5ad0e6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 Georgia, 'Times New Roman', serif; }
+  main { max-width:900px; margin:0 auto; padding:18px 16px 30px; }
+  h1 { font-size:22px; color:var(--accent); margin:8px 0 4px; }
+  p.sub { color:var(--dim); margin:0 0 14px; font-size:14px; }
+  a { color:var(--accent); }
+  .rp-stage { background:#000; border:1px solid var(--edge); }
+  .rp-stage canvas { width:100%; display:block; image-rendering:auto; }
+  .rp-controls { display:flex; align-items:center; gap:10px; padding:10px 0; flex-wrap:wrap; }
+  .rp-controls button { background:var(--accent); border:0; color:#06222a; font:inherit; font-size:14px; padding:5px 16px; border-radius:6px; cursor:pointer; min-width:96px; }
+  .rp-controls button:disabled { background:var(--edge); color:#8b98a5; }
+  .rp-controls input[type=range] { flex:1; min-width:140px; }
+  .rp-controls select { background:var(--panel); color:var(--text); border:1px solid var(--edge); font:inherit; font-size:13px; padding:3px 6px; border-radius:6px; }
+  #rp-time { color:var(--dim); font-size:13px; }
+  .rp-readout { padding:4px 0 10px; font-size:14px; color:var(--text); }
+  .rp-log { max-height:220px; overflow-y:auto; border:1px solid var(--edge); background:var(--panel); padding:8px 12px; font-size:13px; color:var(--dim); }
+  .rp-logrow.on { color:var(--accent); }
+  table { border-collapse:collapse; margin:10px 0 18px; }
+  th, td { text-align:left; padding:4px 16px 4px 0; border-bottom:1px solid var(--edge); font-size:14px; }
+  th { color:var(--dim); font-weight:normal; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Asteroid Capitalist - a recorded bot run</h1>
+  <p class="sub">A bot plays <a href="play-asteroid-capitalist.html">Asteroid Capitalist</a>: kite the rival mining ships to keep them at firing range, aim at the nearest one and never stop shooting. Score is the bounty earned per kill. The policy code and the plain-language instruction that produced it live in the companion notebook (private draft). <a href="index.html">All games</a></p>
+  <div id="replay"></div>
+  <h2 style="font-size:16px;color:var(--accent);margin:18px 0 4px">How the run ended</h2>
+  <table id="rp-result"></table>
+</main>
+<script src="assets/replay-player.js?v=3"></script>
+<script>
+GGReplay.mount({ json: 'replays/asteroid-capitalist-run-1.json?v=1' });
+fetch('replays/asteroid-capitalist-run-1.json?v=1').then(function (r) { return r.json(); }).then(function (run) {
+  var r = run.result;
+  var acc = r.shots ? Math.min(100, Math.round(100 * r.kills / r.shots)) + '%' : '-';
+  document.getElementById('rp-result').innerHTML =
+    '<tr><th>Earnings</th><th>Time flown</th><th>Kills</th><th>Shots</th><th>Accuracy</th><th>Lives lost</th></tr>' +
+    '<tr><td>$ ' + r.score + '</td><td>' + r.duration_s + 's</td><td>' + r.kills + '</td><td>' + r.shots + '</td><td>' + acc + '</td><td>' + r.lives_lost + '</td></tr>';
+  var rows = document.querySelectorAll('.rp-logrow');
+  var slider = document.getElementById('rp-slider');
+  function mark() {
+    var i = +slider.value;
+    rows.forEach(function (d, j) { d.classList.toggle('on', j === i); });
+    requestAnimationFrame(mark);
+  }
+  mark();
+});
+</script>
+</body>
+</html>

@@ -33,10 +33,11 @@
   <h1>Cavebots - a recorded bot run</h1>
   <p class="sub">A bot plays <a href="play-cavebots.html">Cavebots</a>: dig the nearest mountain tile that is safe to dig (preferring ones with loot), and retreat whenever a mutant gets close. The core cannot fight, so the colony falls when the mutants arrive. The policy code and the plain-language instruction that produced it live in the companion notebook (private draft). <a href="index.html">All games</a></p>
   <div id="replay"></div>
+  <p class="sub" style="margin-top:6px">Replays are a single JSON file (<a href="replays/FORMAT.md">format</a>): download one, or load a file you recorded yourself.</p>
   <h2 style="font-size:16px;color:var(--accent);margin:18px 0 4px">How the run ended</h2>
   <table id="rp-result"></table>
 </main>
-<script src="assets/replay-player.js?v=3"></script>
+<script src="assets/replay-player.js?v=4"></script>
 <script>
 GGReplay.mount({ json: 'replays/cavebots-run-1.json?v=2' });
 fetch('replays/cavebots-run-1.json?v=2').then(function (r) { return r.json(); }).then(function (run) {

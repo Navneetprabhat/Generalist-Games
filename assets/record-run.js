@@ -134,7 +134,7 @@
         if (!w) return;
         attachInput();
         try {
-          if ((!S.started || S.done) && cfg.state && cfg.state(w)) startNow();
+          if (!S.started && cfg.state && cfg.state(w)) startNow();
           if (S.started && !S.done && cfg.result) {
             var r = cfg.result(w);
             var tok = r ? JSON.stringify(r) : null;

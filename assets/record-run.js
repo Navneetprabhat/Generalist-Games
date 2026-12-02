@@ -102,7 +102,7 @@
         if (!doc || doc.__ggrec) return !!doc.__ggrec;
         doc.__ggrec = true;
         doc.addEventListener('pointerdown', function (ev) {
-          if (!S.started) startNow();
+          startNow();
           var c = doc.querySelector('canvas');
           var r = c ? c.getBoundingClientRect() : { left: 0, top: 0 };
           var pt = { x: Math.round(ev.clientX - r.left), y: Math.round(ev.clientY - r.top) };
@@ -112,7 +112,7 @@
           log((ev.button === 2 ? 'right-click' : 'left-click') + ' (' + pt.x + ', ' + pt.y + ')');
         }, true);
         doc.addEventListener('keydown', function (ev) {
-          if (!S.started) startNow();
+          startNow();
           var k = ev.key || ev.code || '';
           if (k && k.length <= 12) log('key ' + k);
         }, true);
@@ -134,7 +134,7 @@
         if (!w) return;
         attachInput();
         try {
-          if (!S.started && cfg.state && cfg.state(w)) startNow();
+          if ((!S.started || S.done) && cfg.state && cfg.state(w)) startNow();
           if (S.started && !S.done && cfg.result) {
             var r = cfg.result(w);
             var tok = r ? JSON.stringify(r) : null;

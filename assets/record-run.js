@@ -12,7 +12,7 @@
       function W() { return frame.contentWindow; }
       var S = fresh();
       function fresh() {
-        return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0 };
+        return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0, armToken: null };
       }
 
       // --- UI: a Download replay button in the bar head ---
@@ -123,6 +123,9 @@
         if (S.done) S = fresh();
         if (S.started) return;
         S.started = true; S.t0 = Date.now();
+        // arm against the result token already on the game (a previous run's):
+        // only a DIFFERENT result ends this run
+        try { S.armToken = cfg.result ? (cfg.result(W()) ? JSON.stringify(cfg.result(W())) : null) : null; } catch (e) { S.armToken = null; }
       }
 
       // --- lifecycle poll: detect run start (via state) and run end ---
@@ -134,7 +137,8 @@
           if (!S.started && cfg.state && cfg.state(w)) startNow();
           if (S.started && !S.done && cfg.result) {
             var r = cfg.result(w);
-            if (r) { S.done = true; S.result = r; log('run over'); }
+            var tok = r ? JSON.stringify(r) : null;
+            if (r && tok !== S.armToken) { S.done = true; S.result = r; log('run over'); }
           }
           // periodic status line so the log shows quiet stretches too
           if (S.started && !S.done && Date.now() - S.lastStatus > 5000) {

@@ -38,8 +38,8 @@
 </main>
 <script src="assets/replay-player.js?v=3"></script>
 <script>
-GGReplay.mount({ json: 'replays/cavebots-run-1.json?v=1' });
-fetch('replays/cavebots-run-1.json?v=1').then(function (r) { return r.json(); }).then(function (run) {
+GGReplay.mount({ json: 'replays/cavebots-run-1.json?v=2' });
+fetch('replays/cavebots-run-1.json?v=2').then(function (r) { return r.json(); }).then(function (run) {
   var r = run.result;
   document.getElementById('rp-result').innerHTML =
     '<tr><th>Outcome</th><th>Survived</th><th>Tiles dug</th><th>Bots built</th><th>Mutants killed</th><th>Peak mutants</th></tr>' +

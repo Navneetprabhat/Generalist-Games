@@ -2,7 +2,9 @@
 // format (frames + a log of the player's actions), downloadable as one JSON
 // that loads on any replay page ("Load replay file").
 //
-// v9: input only starts a recording when a run is actually live (started hook
+// v10: frame capture runs on a 100ms interval instead of a rAF chain - the
+// rAF chain silently died when the iframe navigated after the hook was set,
+// leaving runs with zero frames. v9: input only starts a recording when a run is actually live (started hook
 // or state), so keys/clicks on the end screen never wipe the finished run.
 // v8: a finished run is kept for download even after the next run starts,
 // so game over -> new game never loses the replay. v7: a game can pass
@@ -62,11 +64,10 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
       });
 
-      // --- frame capture inside the iframe's rAF (WebGL canvas) ---
+      // --- frame capture (WebGL canvas) on a plain interval ---
       function capLoop() {
         var w = W();
         if (!w) return;
-        w.requestAnimationFrame(capLoop);
         try {
           if (!S.started || S.done) return;
           // long runs: when full, drop every second frame and halve the rate,
@@ -177,13 +178,8 @@
       window.GGRecord._peek = function () { return S; };
       window.GGRecord._peekCompleted = function () { return completed; };
 
-      // kick the capture loop once the iframe exists
-      var kick = setInterval(function () {
-        if (W() && W().document) {
-          clearInterval(kick);
-          try { W().requestAnimationFrame(capLoop); } catch (e) {}
-        }
-      }, 500);
+      // capture ~10fps; interval survives iframe reloads that kill rAF chains
+      setInterval(capLoop, 100);
     }
   };
 })();

@@ -1,4 +1,7 @@
-/* Auto-aim for Asteroid Capitalist (play page).
+/* v3: leads the target - aims where the enemy will be when the bullet gets
+   there (velocity estimated between ticks, flight time = distance / bullet
+   speed). v2: stops at run end / when the ship is parked.
+   Auto-aim for Asteroid Capitalist (play page).
    A setting the player toggles: it aims and fires at the nearest enemy ship
    automatically, so the human only steers (WASD / arrow keys / touch stick).
    Works entirely through the game's normal input path: it reads enemy
@@ -8,7 +11,9 @@
 (function () {
   var STORAGE_KEY = 'gga_asteroid_autoaim';
   var TICK_MS = 60;
+  var BULLET_SPEED = 900; // px/s, measured from laser sprites in the live game
   var timer = null;
+  var lastShip = null, lastPos = null, lastAt = 0;
 
   function frameWindow() {
     var f = document.getElementById('gameframe');
@@ -56,21 +61,34 @@
       var d = dx * dx + dy * dy;
       if (d > 25 && d < bestD) { bestD = d; best = k; } // d>25 skips the player's own sprite
     });
-    return best;
+    return best ? { ship: best, player: p } : null;
   }
 
   function tick() {
     var w = frameWindow();
     if (!w) return;
     if (w.__asteroid_result) { release(w); return; } // run over: stop holding fire
-    var target = nearestEnemy(w);
-    if (!target) { release(w); return; }
+    var hit = nearestEnemy(w);
+    if (!hit) { release(w); lastShip = null; return; }
+    var target = hit.ship;
+    // lead the target: aim where it will be when the bullet arrives
+    var now = (w.performance || performance).now();
+    var vx = 0, vy = 0;
+    if (lastShip === target && lastPos && now - lastAt < 500 && now - lastAt > 15) {
+      var dt = (now - lastAt) / 1000;
+      vx = (target.x - lastPos.x) / dt;
+      vy = (target.y - lastPos.y) / dt;
+    }
+    lastShip = target; lastPos = { x: target.x, y: target.y }; lastAt = now;
+    var ddx = target.x - hit.player.x, ddy = target.y - hit.player.y;
+    var lead = Math.min(Math.sqrt(ddx * ddx + ddy * ddy) / BULLET_SPEED, 1.5);
+    var aimX = target.x + vx * lead, aimY = target.y + vy * lead;
     var canvas = w.document.querySelector('canvas');
     if (!canvas) return;
     // World coordinates map 1:1 onto the canvas's internal pixels; scale to client coords.
     var r = canvas.getBoundingClientRect();
-    var cx = r.left + target.x * (r.width / canvas.width);
-    var cy = r.top + target.y * (r.height / canvas.height);
+    var cx = r.left + aimX * (r.width / canvas.width);
+    var cy = r.top + aimY * (r.height / canvas.height);
     fireEvent(w, canvas, 'pointermove', cx, cy, 1);
     fireEvent(w, canvas, 'mousemove', cx, cy, 1);
     var A = w.__asteroid;

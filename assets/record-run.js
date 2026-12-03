@@ -2,6 +2,8 @@
 // format (frames + a log of the player's actions), downloadable as one JSON
 // that loads on any replay page ("Load replay file").
 //
+// v9: input only starts a recording when a run is actually live (started hook
+// or state), so keys/clicks on the end screen never wipe the finished run.
 // v8: a finished run is kept for download even after the next run starts,
 // so game over -> new game never loses the replay. v7: a game can pass
 // started(w) to say when a run actually begins (e.g. the
@@ -109,7 +111,7 @@
         if (!doc || doc.__ggrec) return !!doc.__ggrec;
         doc.__ggrec = true;
         doc.addEventListener('pointerdown', function (ev) {
-          if (S.started || startCheck(w)) startNow();
+          if ((!S.started || S.done) && startCheck(w)) startNow();
           var c = doc.querySelector('canvas');
           var r = c ? c.getBoundingClientRect() : { left: 0, top: 0 };
           var pt = { x: Math.round(ev.clientX - r.left), y: Math.round(ev.clientY - r.top) };
@@ -119,7 +121,7 @@
           log((ev.button === 2 ? 'right-click' : 'left-click') + ' (' + pt.x + ', ' + pt.y + ')');
         }, true);
         doc.addEventListener('keydown', function (ev) {
-          if (S.started || startCheck(w)) startNow();
+          if ((!S.started || S.done) && startCheck(w)) startNow();
           var k = ev.key || ev.code || '';
           if (k && k.length <= 12) log('key ' + k);
         }, true);

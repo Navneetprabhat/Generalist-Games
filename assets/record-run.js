@@ -2,7 +2,9 @@
 // format (frames + a log of the player's actions), downloadable as one JSON
 // that loads on any replay page ("Load replay file").
 //
-// v7: a game can pass started(w) to say when a run actually begins (e.g. the
+// v8: a finished run is kept for download even after the next run starts,
+// so game over -> new game never loses the replay. v7: a game can pass
+// started(w) to say when a run actually begins (e.g. the
 // player ship exists in Asteroid), so recording no longer starts on page load
 // over the menu. v2: frames carry their real capture time ({t, img}) so playback matches how
 // long the run actually took even when the tab throttles rAF; capture rate is
@@ -13,6 +15,7 @@
       var frame = document.getElementById(cfg.iframeId || 'gameframe');
       function W() { return frame.contentWindow; }
       var S = fresh();
+      var completed = null; // last finished run, kept for download while a new run records
       function fresh() {
         return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0, armToken: null };
       }
@@ -35,6 +38,8 @@
         return (cfg.game || 'game').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-human-run.json';
       }
       btn.addEventListener('click', function () {
+        // mid-run with a finished run on file: give the finished run
+        var src = (S.started && !S.done && completed) ? completed : S;
         var run = {
           format: 'gg-replay/1',
           game: cfg.game,
@@ -42,9 +47,9 @@
           recorded: new Date().toISOString().slice(0, 10),
           fps: 10,
           hp_label: cfg.hpLabel,
-          result: S.result,
-          log: S.log,
-          frames: S.frames.map(function (f) { return { t: f.t, img: f.img }; })
+          result: src.result,
+          log: src.log,
+          frames: src.frames.map(function (f) { return { t: f.t, img: f.img }; })
         };
         var blob = new Blob([JSON.stringify(run)], { type: 'application/json' });
         var a = document.createElement('a');
@@ -147,7 +152,10 @@
           if (S.started && !S.done && cfg.result) {
             var r = cfg.result(w);
             var tok = r ? JSON.stringify(r) : null;
-            if (r && tok !== S.armToken) { S.done = true; S.result = r; log('run over'); }
+            if (r && tok !== S.armToken) {
+              S.done = true; S.result = r; log('run over');
+              completed = { result: S.result, frames: S.frames, log: S.log };
+            }
           }
           // periodic status line so the log shows quiet stretches too
           if (S.started && !S.done && Date.now() - S.lastStatus > 5000) {
@@ -157,12 +165,15 @@
           if (status) {
             status.textContent = S.done
               ? 'run recorded (' + S.frames.length + ' frames)'
-              : (S.started ? 'recording... ' + S.frames.length + ' frames' : 'plays are recorded');
+              : (S.started
+                  ? 'recording... ' + S.frames.length + ' frames' + (completed ? ' (download gives the finished run)' : '')
+                  : (completed ? 'run recorded (' + completed.frames.length + ' frames)' : 'plays are recorded'));
           }
         } catch (e) {}
       }, 500);
 
       window.GGRecord._peek = function () { return S; };
+      window.GGRecord._peekCompleted = function () { return completed; };
 
       // kick the capture loop once the iframe exists
       var kick = setInterval(function () {

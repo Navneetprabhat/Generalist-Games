@@ -48,7 +48,7 @@
     } catch (e) { return null; }
     if (!scene || !scene.children) return null;
     var p = A.store.player.getPosition();
-    if (!p) return null;
+    if (!p || (p.x === -500 && p.y === -500)) return null; // parked: menu, dead, or run over
     var best = null, bestD = Infinity;
     scene.children.list.forEach(function (k) {
       if (!k || !k.active || !k.visible || !k.texture || k.texture.key !== 'ship') return;
@@ -62,8 +62,9 @@
   function tick() {
     var w = frameWindow();
     if (!w) return;
+    if (w.__asteroid_result) { release(w); return; } // run over: stop holding fire
     var target = nearestEnemy(w);
-    if (!target) return;
+    if (!target) { release(w); return; }
     var canvas = w.document.querySelector('canvas');
     if (!canvas) return;
     // World coordinates map 1:1 onto the canvas's internal pixels; scale to client coords.

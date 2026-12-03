@@ -2,7 +2,9 @@
 // format (frames + a log of the player's actions), downloadable as one JSON
 // that loads on any replay page ("Load replay file").
 //
-// v2: frames carry their real capture time ({t, img}) so playback matches how
+// v7: a game can pass started(w) to say when a run actually begins (e.g. the
+// player ship exists in Asteroid), so recording no longer starts on page load
+// over the menu. v2: frames carry their real capture time ({t, img}) so playback matches how
 // long the run actually took even when the tab throttles rAF; capture rate is
 // ~10fps for smoother playback.
 (function () {
@@ -102,7 +104,7 @@
         if (!doc || doc.__ggrec) return !!doc.__ggrec;
         doc.__ggrec = true;
         doc.addEventListener('pointerdown', function (ev) {
-          startNow();
+          if (S.started || startCheck(w)) startNow();
           var c = doc.querySelector('canvas');
           var r = c ? c.getBoundingClientRect() : { left: 0, top: 0 };
           var pt = { x: Math.round(ev.clientX - r.left), y: Math.round(ev.clientY - r.top) };
@@ -112,11 +114,18 @@
           log((ev.button === 2 ? 'right-click' : 'left-click') + ' (' + pt.x + ', ' + pt.y + ')');
         }, true);
         doc.addEventListener('keydown', function (ev) {
-          startNow();
+          if (S.started || startCheck(w)) startNow();
           var k = ev.key || ev.code || '';
           if (k && k.length <= 12) log('key ' + k);
         }, true);
         return true;
+      }
+
+      function startCheck(w) {
+        try {
+          if (cfg.started) return !!cfg.started(w);
+          return cfg.state ? !!cfg.state(w) : false;
+        } catch (e) { return false; }
       }
 
       function startNow() {
@@ -134,7 +143,7 @@
         if (!w) return;
         attachInput();
         try {
-          if (!S.started && cfg.state && cfg.state(w)) startNow();
+          if ((!S.started || S.done) && startCheck(w)) startNow();
           if (S.started && !S.done && cfg.result) {
             var r = cfg.result(w);
             var tok = r ? JSON.stringify(r) : null;
@@ -152,6 +161,8 @@
           }
         } catch (e) {}
       }, 500);
+
+      window.GGRecord._peek = function () { return S; };
 
       // kick the capture loop once the iframe exists
       var kick = setInterval(function () {

@@ -36,12 +36,22 @@
   </div>
 </div>
 <script src="assets/run-stats.js?v=3"></script>
-<script src="assets/autoaim.js?v=1"></script>
+<script src="assets/autoaim.js?v=2"></script>
 <script>GGAim.mount();</script>
-<script src="assets/record-run.js?v=6"></script>
+<script src="assets/record-run.js?v=7"></script>
 <script>
 GGRecord.mount({
   game: 'Asteroid Capitalist', title: 'Asteroid Capitalist - a human run', hpLabel: 'lives',
+  // a run starts when the ship spawns (menu: no player; dead/run over: parked off-screen)
+  started: function (w) {
+    try {
+      var A = w.__asteroid;
+      var p = A && A.store && A.store.player;
+      if (!p) return false;
+      var pos = p.getPosition();
+      return !!pos && (pos.x !== -500 || pos.y !== -500);
+    } catch (e) { return false; }
+  },
   state: function (w) { try { var A = w.__asteroid; return (A && A.store) ? { score: A.store.score } : null; } catch (e) { return null; } },
   result: function (w) { try { return w.__asteroid_result ? JSON.parse(w.__asteroid_result) : null; } catch (e) { return null; } }
 });

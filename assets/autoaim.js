@@ -11,7 +11,7 @@
 (function () {
   var STORAGE_KEY = 'gga_asteroid_autoaim';
   var TICK_MS = 60;
-  var BULLET_SPEED = 900; // px/s, measured from laser sprites in the live game
+  var BULLET_SPEED = 880; // px/s, measured from laser sprites in the live game
   var timer = null;
   var lastShip = null, lastPos = null, lastAt = 0;
 

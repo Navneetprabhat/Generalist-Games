@@ -1,4 +1,4 @@
-/* v4: aims where the enemy will be, not where it is.
+/* v5: aims where the enemy will be, not where it is.
    Changes from v3:
    - bullet speed is measured from the player's own live lasers and falls back to
      880 px/s scaled by the canvas width (880 at the game's 1920 px view), so it is

@@ -1,4 +1,13 @@
-/* v5: aims where the enemy will be, not where it is.
+/* v6: the bullet speed is measured from the bullets themselves.
+   v5 read the physics body velocity of the player's lasers, but this game moves
+   bullets by hand each update and their bodies carry no velocity, so that read
+   always came back empty and the aim silently fell back to a hard-coded 880 px/s.
+   The page really runs them at 15 px per update, which at the frame rate it
+   actually achieves is nearer 750 px/s, so every lead was about 14 percent short.
+   v6 times a laser's own displacement between two ticks, which is right on any
+   build and at any frame rate.
+
+   v5: aims where the enemy will be, not where it is.
    Changes from v3:
    - bullet speed is measured from the player's own live lasers and falls back to
      880 px/s scaled by the canvas width (880 at the game's 1920 px view), so it is
@@ -27,6 +36,8 @@
   var timer = null;
   var hist = new Map();      // sprite -> {x, y, t, vx, vy}
   var measuredSpeed = 0;
+  var speedSamples = 0;
+  var laserHist = new Map();   // laser sprite -> {x, y, t}
 
   function frameWindow() {
     var f = document.getElementById('gameframe');
@@ -65,24 +76,41 @@
     } catch (e) { return null; }
   }
 
-  // Bullet speed: measured from a live player laser, else 880 px/s scaled to this canvas.
+  // Bullet speed: time a live laser's own displacement between ticks. This game
+  // moves bullets by hand (15 px per update), so there is no body velocity to read.
+  function measureSpeed(sc, now) {
+    if (!sc || !sc.children) return;
+    var seen = [];
+    sc.children.list.forEach(function (c) {
+      if (!c || !c.active || !c.texture || c.texture.key !== 'laser') return;
+      seen.push(c);
+      var prev = laserHist.get(c);
+      if (prev) {
+        var dt = (now - prev.t) / 1000;
+        if (dt >= 0.008 && dt <= 0.25) {
+          var d = Math.sqrt((c.x - prev.x) * (c.x - prev.x) + (c.y - prev.y) * (c.y - prev.y));
+          if (d > 1 && d < 90) {
+            var s = d / dt;
+            if (s > 100 && s < 2000) {
+              measuredSpeed = measuredSpeed ? measuredSpeed * 0.7 + s * 0.3 : s;
+              speedSamples++;
+            }
+          }
+        }
+      }
+      laserHist.set(c, { x: c.x, y: c.y, t: now });
+    });
+    if (laserHist.size > seen.length) {
+      laserHist.forEach(function (v, k) {
+        var live = false;
+        for (var i = 0; i < seen.length; i++) { if (seen[i] === k) { live = true; break; } }
+        if (!live) laserHist.delete(k);
+      });
+    }
+  }
+
   function bulletSpeed(w, canvas, sc) {
     if (measuredSpeed) return measuredSpeed;
-    if (sc && sc.children) {
-      var speeds = [];
-      sc.children.list.forEach(function (c) {
-        if (!c || !c.body || !c.texture || c.texture.key !== 'laser') return;
-        var v = c.body.velocity;
-        if (!v) return;
-        var s = Math.sqrt(v.x * v.x + v.y * v.y);
-        if (s > 100) speeds.push(s);
-      });
-      if (speeds.length) {
-        speeds.sort(function (a, b) { return a - b; });
-        measuredSpeed = speeds[Math.floor(speeds.length / 2)];
-        return measuredSpeed;
-      }
-    }
     return BASE_SPEED * (canvas.width / BASE_WIDTH);
   }
 
@@ -138,6 +166,7 @@
     if (!canvas) return;
     var now = (w.performance || performance).now();
     var v = track(target, now);
+    measureSpeed(sc, now);
     var speed = bulletSpeed(w, canvas, sc);
 
     // Shoot from the muzzle, not the hull centre.
@@ -185,6 +214,7 @@
   }
 
   window.GGAim = {
+    _speed: function () { return { measured: Math.round(measuredSpeed), samples: speedSamples }; },
     mount: function () {
       var head = document.getElementById('barhead');
       if (!head || document.getElementById('aaim')) return;

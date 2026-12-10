@@ -2,6 +2,12 @@
 // format (frames + a log of the player's actions), downloadable as one JSON
 // that loads on any replay page ("Load replay file").
 //
+// v11: the action log no longer stops at 2400 entries. Two causes: a held key
+// fires keydown repeatedly and every repeat was logged (a 5 minute run used the
+// whole budget on arrow-key repeats), and the log then silently stopped, so the
+// end of every long run had no actions in it. Now only real key presses are
+// logged and the ceiling is high enough that a full run fits; if it is ever hit
+// the export says so (log_truncated) instead of quietly dropping the tail.
 // v10: frame capture runs on a 100ms interval instead of a rAF chain - the
 // rAF chain silently died when the iframe navigated after the hook was set,
 // leaving runs with zero frames. v9: input only starts a recording when a run is actually live (started hook
@@ -20,8 +26,9 @@
       function W() { return frame.contentWindow; }
       var S = fresh();
       var completed = null; // last finished run, kept for download while a new run records
+      var MAX_LOG = 20000;  // a full run logs well under 2000 now that key repeats are dropped
       function fresh() {
-        return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0, armToken: null };
+        return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0, armToken: null, iv: 0.1, truncated: false };
       }
 
       // --- UI: a Download replay button in the bar head ---
@@ -49,9 +56,10 @@
           game: cfg.game,
           title: cfg.title || (cfg.game + ' - a human run'),
           recorded: new Date().toISOString().slice(0, 10),
-          fps: 10,
+          fps: Math.round((1 / (src.iv || 0.1)) * 10) / 10,
           hp_label: cfg.hpLabel,
           result: src.result,
+          log_truncated: !!src.truncated,
           log: src.log,
           frames: src.frames.map(function (f) { return { t: f.t, img: f.img }; })
         };
@@ -96,7 +104,11 @@
         try { return cfg.state ? cfg.state(W()) : null; } catch (e) { return null; }
       }
       function log(action) {
-        if (!S.started || S.done || S.log.length >= 2400) return;
+        if (!S.started || S.done) return;
+        if (S.log.length >= MAX_LOG) {
+          if (!S.truncated) { S.truncated = true; S.log.push({ t: Math.round((Date.now() - S.t0) / 100) / 10, action: 'log full (' + MAX_LOG + ' entries)' }); }
+          return;
+        }
         var st = snap() || {};
         var e = { t: Math.round((Date.now() - S.t0) / 100) / 10, action: action };
         if (st.score != null) e.score = st.score;
@@ -121,11 +133,23 @@
           }
           log((ev.button === 2 ? 'right-click' : 'left-click') + ' (' + pt.x + ', ' + pt.y + ')');
         }, true);
+        var held = {};
         doc.addEventListener('keydown', function (ev) {
           if ((!S.started || S.done) && startCheck(w)) startNow();
+          var id = ev.code || ev.key || '';
+          // a held key repeats keydown; log the press once, not thirty times a second
+          if (ev.repeat || (id && held[id])) return;
+          if (id) held[id] = true;
           var k = ev.key || ev.code || '';
           if (k && k.length <= 12) log('key ' + k);
         }, true);
+        doc.addEventListener('keyup', function (ev) {
+          var id = ev.code || ev.key || '';
+          if (id) delete held[id];
+        }, true);
+        // a key held while the window loses focus never sends keyup: forget it,
+        // or that key would be treated as held for the rest of the run
+        try { w.addEventListener('blur', function () { held = {}; }); } catch (e) {}
         return true;
       }
 

@@ -168,6 +168,7 @@
     if (!w) return;
     if (w.__asteroid_result) { releaseAll(w); return; }
     if (!on) return;
+    watchKeys(); // the iframe document is replaced when the game reloads: keep listening on the live one
     if (Date.now() < humanUntil) { releaseAll(w); return; } // the human is driving
     if (!player(w)) { releaseAll(w); return; }
     steer(w);
@@ -188,7 +189,7 @@
 
   function watchKeys() {
     var w = frameWindow();
-    if (!w) return;
+    if (!w || !w.document) return;
     try {
       if (w.document.__ggdodge) return;
       w.document.__ggdodge = true;

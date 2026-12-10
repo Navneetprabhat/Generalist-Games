@@ -165,6 +165,9 @@
 
       function startCheck(w) {
         try {
+          // never start a run while the page says the game is not in one (after a
+          // win the menu is up: the ship object can still be lying around)
+          if (cfg.ended) { var over = false; try { over = !!cfg.ended(w); } catch (e) { over = false; } if (over) return false; }
           if (cfg.started) return !!cfg.started(w);
           return cfg.state ? !!cfg.state(w) : false;
         } catch (e) { return false; }

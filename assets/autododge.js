@@ -16,8 +16,9 @@
   var STORAGE_KEY = 'gga_asteroid_autododge';
   var TICK_MS = 60;          // how often the steering is re-decided
   var HUMAN_IDLE_MS = 2000;  // a key press buys the human this long alone
-  var LOOKAHEAD = 2.0;       // s of collision prediction
-  var HIT_RADIUS = 70;       // px: how close a threat's path must come to count
+  var LOOKAHEAD = 1.6;       // s of collision prediction
+  var HIT_RADIUS = 90;       // px: how close a threat's path must come to count
+  var KEEP_AWAY = 340;       // px: back off from enemy ships well before they reach us
   var EDGE = 260;            // px from the wall where we steer back in
   var KEY = { up: 38, down: 40, left: 37, right: 39 };
 
@@ -82,7 +83,8 @@
     sc.children.list.forEach(function (c) {
       if (!c || !c.active || !c.texture) return;
       var k = c.texture.key;
-      if (k !== 'red_laser' && k !== 'ship' && k !== 'meteor') return;
+      // enemy fire is blue_laser (the player's own shots are 'laser' and are not a threat)
+      if (k !== 'blue_laser' && k !== 'ship' && k !== 'meteor') return;
       if (shipSprite && c === shipSprite) return;
       if (k === 'ship' && Math.abs(c.x - p.x) < 1 && Math.abs(c.y - p.y) < 1) return;
       var vx = 0, vy = 0;
@@ -111,7 +113,7 @@
     if (tc > LOOKAHEAD) return null;
     var cx = rx + vx * tc, cy = ry + vy * tc;
     var dmin = Math.sqrt(cx * cx + cy * cy);
-    var radius = t.kind === 'meteor' ? HIT_RADIUS + 25 : t.kind === 'ship' ? HIT_RADIUS + 10 : HIT_RADIUS;
+    var radius = t.kind === 'meteor' ? HIT_RADIUS + 30 : t.kind === 'ship' ? HIT_RADIUS + 10 : HIT_RADIUS;
     if (dmin > radius) return null;
     return { t: tc, d: dmin, radius: radius, weight: (1 - dmin / radius) * (1 - tc / LOOKAHEAD) };
   }
@@ -146,6 +148,16 @@
       var alen = Math.sqrt(awayX * awayX + awayY * awayY) || 1;
       ax += d.weight * (px * 1.6 + (awayX / alen) * 0.7);
       ay += d.weight * (py * 1.6 + (awayY / alen) * 0.7);
+
+      // enemy ships chase: keep distance even when they are not on a collision course
+      if (t.kind === 'ship') {
+        var dist = Math.sqrt((p.x - t.x) * (p.x - t.x) + (p.y - t.y) * (p.y - t.y)) || 1;
+        if (dist < KEEP_AWAY) {
+          var w2 = (1 - dist / KEEP_AWAY) * 1.4;
+          ax += w2 * ((p.x - t.x) / dist);
+          ay += w2 * ((p.y - t.y) / dist);
+        }
+      }
     });
 
     // keep off the walls and roughly in the middle of the field

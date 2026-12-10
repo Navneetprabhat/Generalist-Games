@@ -1,4 +1,9 @@
-/* v6: the bullet speed is measured from the bullets themselves.
+/* v7: the bullet speed is measured from the bullets themselves.
+   v6 timed each laser between consecutive ticks, which reads high: a tick where the
+   game did not update moves nothing, and skipping those samples leaves only the
+   moving ticks, so the mean came out well above the true speed. v7 times a laser
+   from the first tick it was seen over at least 80 ms, which counts the quiet
+   ticks in the denominator.
    v5 read the physics body velocity of the player's lasers, but this game moves
    bullets by hand each update and their bodies carry no velocity, so that read
    always came back empty and the aim silently fell back to a hard-coded 880 px/s.
@@ -84,21 +89,17 @@
     sc.children.list.forEach(function (c) {
       if (!c || !c.active || !c.texture || c.texture.key !== 'laser') return;
       seen.push(c);
-      var prev = laserHist.get(c);
-      if (prev) {
-        var dt = (now - prev.t) / 1000;
-        if (dt >= 0.008 && dt <= 0.25) {
-          var d = Math.sqrt((c.x - prev.x) * (c.x - prev.x) + (c.y - prev.y) * (c.y - prev.y));
-          if (d > 1 && d < 90) {
-            var s = d / dt;
-            if (s > 100 && s < 2000) {
-              measuredSpeed = measuredSpeed ? measuredSpeed * 0.7 + s * 0.3 : s;
-              speedSamples++;
-            }
-          }
-        }
+      var first = laserHist.get(c);
+      if (!first) { laserHist.set(c, { x: c.x, y: c.y, t: now }); return; }
+      var dt = (now - first.t) / 1000;
+      if (dt < 0.08 || dt > 0.6) return;
+      var d = Math.sqrt((c.x - first.x) * (c.x - first.x) + (c.y - first.y) * (c.y - first.y));
+      if (d < 5) return;
+      var s = d / dt;
+      if (s > 100 && s < 3000) {
+        measuredSpeed = measuredSpeed ? measuredSpeed * 0.8 + s * 0.2 : s;
+        speedSamples++;
       }
-      laserHist.set(c, { x: c.x, y: c.y, t: now });
     });
     if (laserHist.size > seen.length) {
       laserHist.forEach(function (v, k) {

@@ -1,6 +1,14 @@
-/* v3: leads the target - aims where the enemy will be when the bullet gets
-   there (velocity estimated between ticks, flight time = distance / bullet
-   speed). v2: stops at run end / when the ship is parked.
+/* v4: aims where the enemy will be, not where it is.
+   Changes from v3:
+   - bullet speed is measured from the player's own live lasers and falls back to
+     880 px/s scaled by the canvas width (880 at the game's 1920 px view), so it is
+     right at every render size instead of a hard-coded number;
+   - velocity is tracked per enemy sprite with a short history and smoothed, so
+     switching to a different nearest enemy no longer drops the lead to zero;
+   - the lead time is solved iteratively from the muzzle (where the bullet actually
+     leaves the ship) instead of once from the ship's centre;
+   - a jump bigger than 120 px between samples is treated as a teleport and ignored;
+   - re-aims at 30 Hz instead of ~17 Hz.
    Auto-aim for Asteroid Capitalist (play page).
    A setting the player toggles: it aims and fires at the nearest enemy ship
    automatically, so the human only steers (WASD / arrow keys / touch stick).
@@ -10,10 +18,15 @@
    real mouse would make. No game code is modified. */
 (function () {
   var STORAGE_KEY = 'gga_asteroid_autoaim';
-  var TICK_MS = 60;
-  var BULLET_SPEED = 880; // px/s, measured from laser sprites in the live game
+  var TICK_MS = 33;
+  var BASE_SPEED = 880;      // px/s measured from the player's lasers at the 1920 px view
+  var BASE_WIDTH = 1920;
+  var MAX_LEAD = 1.5;        // s
+  var MAX_JUMP = 120;        // px between samples before we call it a teleport
+  var SMOOTH = 0.85;         // weight of the newest sample in the velocity estimate
   var timer = null;
-  var lastShip = null, lastPos = null, lastAt = 0;
+  var hist = new Map();      // sprite -> {x, y, t, vx, vy}
+  var measuredSpeed = 0;
 
   function frameWindow() {
     var f = document.getElementById('gameframe');
@@ -44,47 +57,106 @@
     }
   }
 
-  function nearestEnemy(w) {
+  function scene(w) {
     var A = w.__asteroid;
-    if (!A || !A.app || !A.store || !A.store.player) return null;
-    var scene = null;
+    if (!A || !A.app) return null;
     try {
-      scene = A.app.scene.scenes.find(function (s) { return s.scene && s.scene.key === 'game_world'; });
+      return A.app.scene.getScene('game_world') || A.app.scene.getScene('game_game') || null;
     } catch (e) { return null; }
-    if (!scene || !scene.children) return null;
+  }
+
+  // Bullet speed: measured from a live player laser, else 880 px/s scaled to this canvas.
+  function bulletSpeed(w, canvas, sc) {
+    if (measuredSpeed) return measuredSpeed;
+    if (sc && sc.children) {
+      var speeds = [];
+      sc.children.list.forEach(function (c) {
+        if (!c || !c.body || !c.texture || c.texture.key !== 'laser') return;
+        var v = c.body.velocity;
+        if (!v) return;
+        var s = Math.sqrt(v.x * v.x + v.y * v.y);
+        if (s > 100) speeds.push(s);
+      });
+      if (speeds.length) {
+        speeds.sort(function (a, b) { return a - b; });
+        measuredSpeed = speeds[Math.floor(speeds.length / 2)];
+        return measuredSpeed;
+      }
+    }
+    return BASE_SPEED * (canvas.width / BASE_WIDTH);
+  }
+
+  function nearestEnemy(w, sc) {
+    var A = w.__asteroid;
+    if (!A || !A.store || !A.store.player) return null;
+    if (!sc || !sc.children) return null;
     var p = A.store.player.getPosition();
     if (!p || (p.x === -500 && p.y === -500)) return null; // parked: menu, dead, or run over
     var best = null, bestD = Infinity;
-    scene.children.list.forEach(function (k) {
+    sc.children.list.forEach(function (k) {
       if (!k || !k.active || !k.visible || !k.texture || k.texture.key !== 'ship') return;
       var dx = k.x - p.x, dy = k.y - p.y;
       var d = dx * dx + dy * dy;
-      if (d > 25 && d < bestD) { bestD = d; best = k; } // d>25 skips the player's own sprite
+      if (d > 25 && d < bestD) { bestD = d; best = k; }
     });
     return best ? { ship: best, player: p } : null;
+  }
+
+  // Velocity for this sprite, from its own history; smoothed, teleports ignored.
+  function track(target, now) {
+    var prev = hist.get(target);
+    if (!prev) {
+      hist.set(target, { x: target.x, y: target.y, t: now, vx: 0, vy: 0 });
+      return { vx: 0, vy: 0 };
+    }
+    var dt = (now - prev.t) / 1000;
+    var dx = target.x - prev.x, dy = target.y - prev.y;
+    if (dt < 0.008 || dt > 0.4) {
+      hist.set(target, { x: target.x, y: target.y, t: now, vx: prev.vx, vy: prev.vy });
+      return { vx: prev.vx, vy: prev.vy };
+    }
+    var step = Math.sqrt(dx * dx + dy * dy);
+    if (step > MAX_JUMP) { // teleport or respawn: keep the old estimate, reset the anchor
+      hist.set(target, { x: target.x, y: target.y, t: now, vx: prev.vx, vy: prev.vy });
+      return { vx: prev.vx, vy: prev.vy };
+    }
+    var vx = SMOOTH * (dx / dt) + (1 - SMOOTH) * prev.vx;
+    var vy = SMOOTH * (dy / dt) + (1 - SMOOTH) * prev.vy;
+    hist.set(target, { x: target.x, y: target.y, t: now, vx: vx, vy: vy });
+    return { vx: vx, vy: vy };
   }
 
   function tick() {
     var w = frameWindow();
     if (!w) return;
     if (w.__asteroid_result) { release(w); return; } // run over: stop holding fire
-    var hit = nearestEnemy(w);
-    if (!hit) { release(w); lastShip = null; return; }
+    var sc = scene(w);
+    var hit = nearestEnemy(w, sc);
+    if (!hit) { release(w); hist.clear(); return; }
     var target = hit.ship;
-    // lead the target: aim where it will be when the bullet arrives
-    var now = (w.performance || performance).now();
-    var vx = 0, vy = 0;
-    if (lastShip === target && lastPos && now - lastAt < 500 && now - lastAt > 15) {
-      var dt = (now - lastAt) / 1000;
-      vx = (target.x - lastPos.x) / dt;
-      vy = (target.y - lastPos.y) / dt;
-    }
-    lastShip = target; lastPos = { x: target.x, y: target.y }; lastAt = now;
-    var ddx = target.x - hit.player.x, ddy = target.y - hit.player.y;
-    var lead = Math.min(Math.sqrt(ddx * ddx + ddy * ddy) / BULLET_SPEED, 1.5);
-    var aimX = target.x + vx * lead, aimY = target.y + vy * lead;
     var canvas = w.document.querySelector('canvas');
     if (!canvas) return;
+    var now = (w.performance || performance).now();
+    var v = track(target, now);
+    var speed = bulletSpeed(w, canvas, sc);
+
+    // Shoot from the muzzle, not the hull centre.
+    var sx = hit.player.x, sy = hit.player.y;
+    var ship = w.__asteroid.store.player;
+    var angle = (ship && ship.getRotation) ? ship.getRotation() : 0;
+    var nose = 26; // px ahead of the hull centre, roughly where the laser spawns
+    sx += Math.cos(angle) * nose;
+    sy += Math.sin(angle) * nose;
+
+    // Lead time depends on the distance to the aim point, so solve it twice.
+    var t = 0;
+    for (var i = 0; i < 3; i++) {
+      var ax = target.x + v.vx * t, ay = target.y + v.vy * t;
+      var d = Math.sqrt((ax - sx) * (ax - sx) + (ay - sy) * (ay - sy));
+      t = Math.min(d / speed, MAX_LEAD);
+    }
+    var aimX = target.x + v.vx * t, aimY = target.y + v.vy * t;
+
     // World coordinates map 1:1 onto the canvas's internal pixels; scale to client coords.
     var r = canvas.getBoundingClientRect();
     var cx = r.left + aimX * (r.width / canvas.width);
@@ -106,6 +178,7 @@
     } else if (!on && timer) {
       clearInterval(timer);
       timer = null;
+      hist.clear();
       if (w) release(w);
     }
     try { localStorage.setItem(STORAGE_KEY, on ? '1' : '0'); } catch (e) {}

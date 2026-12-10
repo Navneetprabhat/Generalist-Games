@@ -38,7 +38,7 @@
 <script src="assets/run-stats.js?v=3"></script>
 <script src="assets/autoaim.js?v=5"></script>
 <script>GGAim.mount();</script>
-<script src="assets/record-run.js?v=11"></script>
+<script src="assets/record-run.js?v=12"></script>
 <script>
 GGRecord.mount({
   game: 'Asteroid Capitalist', title: 'Asteroid Capitalist - a human run', hpLabel: 'lives',
@@ -53,7 +53,16 @@ GGRecord.mount({
     } catch (e) { return false; }
   },
   state: function (w) { try { var A = w.__asteroid; return (A && A.store) ? { score: A.store.score } : null; } catch (e) { return null; } },
-  result: function (w) { try { return w.__asteroid_result ? JSON.parse(w.__asteroid_result) : null; } catch (e) { return null; } }
+  result: function (w) { try { return w.__asteroid_result ? JSON.parse(w.__asteroid_result) : null; } catch (e) { return null; } },
+  // a win (the boss dies) ends the run without the game writing a result: the
+  // world scene is torn down and the menu comes back, so that is the signal
+  ended: function (w) {
+    try {
+      var A = w.__asteroid;
+      if (!A || !A.app || !A.app.scene) return false;
+      return !A.app.scene.getScene('game_world');
+    } catch (e) { return false; }
+  }
 });
 </script>
 

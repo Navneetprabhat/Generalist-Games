@@ -2,6 +2,11 @@
 // format (frames + a log of the player's actions), downloadable as one JSON
 // that loads on any replay page ("Load replay file").
 //
+// v12: a run that ends without the game writing a result (killing the boss does
+// that: the game only sets window.__asteroid_result when the player loses all
+// lives) is now closed by the recorder itself, from the score on screen, with
+// result_source: 'recorder'. The exported fps is the rate actually achieved
+// rather than the nominal capture interval.
 // v11: the action log no longer stops at 2400 entries. Two causes: a held key
 // fires keydown repeatedly and every repeat was logged (a 5 minute run used the
 // whole budget on arrow-key repeats), and the log then silently stopped, so the
@@ -28,7 +33,7 @@
       var completed = null; // last finished run, kept for download while a new run records
       var MAX_LOG = 20000;  // a full run logs well under 2000 now that key repeats are dropped
       function fresh() {
-        return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0, armToken: null, iv: 0.1, truncated: false };
+        return { t0: 0, started: false, done: false, result: null, frames: [], log: [], lastStatus: 0, armToken: null, iv: 0.1, truncated: false, sawAlive: false };
       }
 
       // --- UI: a Download replay button in the bar head ---
@@ -56,7 +61,12 @@
           game: cfg.game,
           title: cfg.title || (cfg.game + ' - a human run'),
           recorded: new Date().toISOString().slice(0, 10),
-          fps: Math.round((1 / (src.iv || 0.1)) * 10) / 10,
+          fps: (function () {
+            var f = src.frames;
+            if (!f || f.length < 2) return Math.round((1 / (src.iv || 0.1)) * 10) / 10;
+            var span = f[f.length - 1].t - f[0].t;
+            return span > 0 ? Math.round((f.length - 1) / span * 10) / 10 : Math.round((1 / (src.iv || 0.1)) * 10) / 10;
+          })(),
           hp_label: cfg.hpLabel,
           result: src.result,
           log_truncated: !!src.truncated,
@@ -181,6 +191,31 @@
             var tok = r ? JSON.stringify(r) : null;
             if (r && tok !== S.armToken) {
               S.done = true; S.result = r; log('run over');
+              completed = { result: S.result, frames: S.frames, log: S.log };
+            }
+          }
+          // the game can end a run without writing a result (a win does). When the
+          // page says the run is over, close it here from the score instead of
+          // recording the menu forever.
+          if (S.started && !S.done && !S.result && cfg.ended) {
+            var over = false;
+            try { over = !!cfg.ended(w); } catch (e) { over = false; }
+            // only believe "over" once the hook has said the run was on: at the
+            // instant a run starts the scene it needs may not exist yet
+            if (!over) S.sawAlive = true;
+            if (over && S.sawAlive) {
+              var st = snap() || {};
+              var lastScore = st.score;
+              if (lastScore == null) {
+                for (var li = S.log.length - 1; li >= 0; li--) { if (S.log[li].score != null) { lastScore = S.log[li].score; break; } }
+              }
+              S.done = true;
+              S.result = {
+                score: lastScore,
+                duration_s: Math.round((Date.now() - S.t0) / 100) / 10,
+                result_source: 'recorder'
+              };
+              log('run over (no game result: run ended without all lives lost)');
               completed = { result: S.result, frames: S.frames, log: S.log };
             }
           }

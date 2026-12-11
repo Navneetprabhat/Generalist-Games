@@ -11,13 +11,22 @@
    It works through the game's normal input path: it reads ship, bullet and
    meteor positions from the running Phaser scene and dispatches synthetic
    keydown / keyup events with the arrow-key codes the game already listens for.
-   No game code is modified. */
+   No game code is modified.
+
+   v4: enemy fire now gets a committed, square-on step out of its line, held for
+   380 ms, instead of a fresh soft nudge every 60 ms. It also no longer latches on
+   the game's "run over" flag, which stays set for the rest of the page load and
+   used to leave the dodge inert on every run after the first. */
 (function () {
   var STORAGE_KEY = 'gga_asteroid_autododge';
   var TICK_MS = 60;          // how often the steering is re-decided
   var HUMAN_IDLE_MS = 2000;  // a key press buys the human this long alone
-  var LOOKAHEAD = 1.6;       // s of collision prediction
+  var LOOKAHEAD = 1.6;       // s of collision prediction for meteors and ships
+  var BULLET_LOOK = 1.0;     // s for enemy fire: at ~750 px/s that is about 750 px of warning
   var HIT_RADIUS = 90;       // px: how close a threat's path must come to count
+  var BULLET_RADIUS = 130;   // px: act early on fire, so the step has time to pay off
+  var SIDESTEP_HOLD_MS = 380;// commit to a step instead of re-deciding every tick
+  var WALL = 200;            // px: do not step into a wall
   var KEEP_AWAY = 340;       // px: back off from enemy ships well before they reach us
   var EDGE = 260;            // px from the wall where we steer back in
   var KEY = { up: 38, down: 40, left: 37, right: 39 };
@@ -29,6 +38,7 @@
   var held = {};             // direction -> true while we hold that key
   var shipHist = null;
   var threats = {};          // sprite -> {x, y, vx, vy, t}
+  var commit = { x: 0, y: 0, until: 0 }; // the step we are holding, and until when
 
   function frameWindow() {
     var f = document.getElementById('gameframe');
@@ -103,19 +113,18 @@
   }
 
   // how dangerous is this threat to a ship sitting at p and moving at shipVel
-  function danger(t, p, shipVel) {
+  function danger(t, p, shipVel, radius, look) {
     var rx = t.x - p.x, ry = t.y - p.y;
     var vx = t.vx - shipVel.x, vy = t.vy - shipVel.y;
     var vv = vx * vx + vy * vy;
     var tc = 0;
     if (vv > 1) tc = -(rx * vx + ry * vy) / vv;
     if (tc < 0) tc = 0;
-    if (tc > LOOKAHEAD) return null;
+    if (tc > look) return null;
     var cx = rx + vx * tc, cy = ry + vy * tc;
     var dmin = Math.sqrt(cx * cx + cy * cy);
-    var radius = t.kind === 'meteor' ? HIT_RADIUS + 30 : t.kind === 'ship' ? HIT_RADIUS + 10 : HIT_RADIUS;
     if (dmin > radius) return null;
-    return { t: tc, d: dmin, radius: radius, weight: (1 - dmin / radius) * (1 - tc / LOOKAHEAD) };
+    return { t: tc, d: dmin, radius: radius, weight: (1 - dmin / radius) * (1 - tc / look) };
   }
 
   // --- the decision ---------------------------------------------------------
@@ -135,19 +144,18 @@
 
     var list = threatList(w, sc, p, shipVel);
     var ax = 0, ay = 0;
+    var worst = null, worstW = 0;
     list.forEach(function (t) {
-      var d = danger(t, p, shipVel);
-      if (!d) return;
-      // step off the threat's line: away from where it is heading, plus a push back
-      var vlen = Math.sqrt(t.vx * t.vx + t.vy * t.vy) || 1;
-      var ux = t.vx / vlen, uy = t.vy / vlen;
-      var side = (p.x - t.x) * (-uy) + (p.y - t.y) * ux; // which side of the path we are on
-      var s = side >= 0 ? 1 : -1;
-      var px = -uy * s, py = ux * s;
-      var awayX = (p.x - t.x), awayY = (p.y - t.y);
-      var alen = Math.sqrt(awayX * awayX + awayY * awayY) || 1;
-      ax += d.weight * (px * 1.6 + (awayX / alen) * 0.7);
-      ay += d.weight * (py * 1.6 + (awayY / alen) * 0.7);
+      var radius = t.kind === 'meteor' ? HIT_RADIUS + 30 : t.kind === 'ship' ? HIT_RADIUS + 10 : BULLET_RADIUS;
+      var look = t.kind === 'blue_laser' ? BULLET_LOOK : LOOKAHEAD;
+      var d = danger(t, p, shipVel, radius, look);
+      if (d && d.weight > worstW) { worstW = d.weight; worst = t; }
+      if (d) {
+        // a soft push off the line, for when the committed step below is blocked
+        var vlen0 = Math.sqrt(t.vx * t.vx + t.vy * t.vy) || 1;
+        ax += d.weight * (-(t.vy / vlen0));
+        ay += d.weight * (t.vx / vlen0);
+      }
 
       // enemy ships chase: keep distance even when they are not on a collision course
       if (t.kind === 'ship') {
@@ -160,6 +168,27 @@
       }
     });
 
+    // Enemy fire is what kills: commit to a hard step square off its line and hold it
+    // for a few ticks instead of re-deciding every 60 ms. Fire arrives nearly flat, so
+    // the step is mostly vertical.
+    var nowMs = Date.now();
+    if (worst) {
+      var vlen = Math.sqrt(worst.vx * worst.vx + worst.vy * worst.vy) || 1;
+      var ux = worst.vx / vlen, uy = worst.vy / vlen;
+      var ex = 0, ey = 0;
+      if (Math.abs(ux) >= Math.abs(uy)) { ey = (p.y - worst.y) >= 0 ? 1 : -1; }
+      else { ex = (p.x - worst.x) >= 0 ? 1 : -1; }
+      if (ex > 0 && p.x > 1920 - WALL) ex = -1;
+      if (ex < 0 && p.x < WALL) ex = 1;
+      if (ey > 0 && p.y > 1080 - WALL) ey = -1;
+      if (ey < 0 && p.y < WALL) ey = 1;
+      if (commit.x !== ex || commit.y !== ey || nowMs > commit.until) {
+        commit = { x: ex, y: ey, until: nowMs + SIDESTEP_HOLD_MS };
+      } else {
+        commit.until = nowMs + SIDESTEP_HOLD_MS; // same bullet still coming: keep stepping
+      }
+    }
+
     // keep off the walls and roughly in the middle of the field
     if (p.x < EDGE) ax += (EDGE - p.x) / EDGE * 1.2;
     if (p.x > 1920 - EDGE) ax -= (p.x - (1920 - EDGE)) / EDGE * 1.2;
@@ -167,8 +196,16 @@
     if (p.y > 1080 - EDGE) ay -= (p.y - (1080 - EDGE)) / EDGE * 1.2;
 
     var mag = Math.sqrt(ax * ax + ay * ay);
-    if (mag < 0.12) { releaseAll(w); return; } // nothing to run from
     var thr = 0.28 * mag; // only press a direction that meaningfully helps
+    if (nowMs < commit.until) {
+      // hold the step; the other axis still answers ships and walls
+      if (commit.x) { setDir(w, 'left', commit.x < 0); setDir(w, 'right', commit.x > 0); }
+      if (commit.y) { setDir(w, 'up', commit.y < 0); setDir(w, 'down', commit.y > 0); }
+      if (!commit.x) { setDir(w, 'left', ax < -thr); setDir(w, 'right', ax > thr); }
+      if (!commit.y) { setDir(w, 'up', ay < -thr); setDir(w, 'down', ay > thr); }
+      return;
+    }
+    if (mag < 0.12) { releaseAll(w); return; } // nothing to run from
     setDir(w, 'left', ax < -thr);
     setDir(w, 'right', ax > thr);
     setDir(w, 'up', ay < -thr);
@@ -178,7 +215,6 @@
   function tick() {
     var w = frameWindow();
     if (!w) return;
-    if (w.__asteroid_result) { releaseAll(w); return; }
     if (!on) return;
     watchKeys(); // the iframe document is replaced when the game reloads: keep listening on the live one
     if (Date.now() < humanUntil) { releaseAll(w); return; } // the human is driving
@@ -231,7 +267,7 @@
   window.GGDodge = {
     isOn: function () { return on; },
     setOn: setOn,
-    _peek: function () { return { on: on, humanUntil: humanUntil, held: held }; },
+    _peek: function () { return { on: on, humanUntil: humanUntil, held: held, commit: commit }; },
     mount: function () {
       var head = document.getElementById('barhead');
       if (!head || document.getElementById('adodge')) return;

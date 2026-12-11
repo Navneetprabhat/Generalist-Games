@@ -1,4 +1,5 @@
-/* v7: the bullet speed is measured from the bullets themselves.
+/* v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
+   v7: the bullet speed is measured from the bullets themselves.
    v6 timed each laser between consecutive ticks, which reads high: a tick where the
    game did not update moves nothing, and skipping those samples leaves only the
    moving ticks, so the mean came out well above the true speed. v7 times a laser
@@ -158,7 +159,13 @@
   function tick() {
     var w = frameWindow();
     if (!w) return;
-    if (w.__asteroid_result) { release(w); return; } // run over: stop holding fire
+    // A finished run leaves __asteroid_result set for the rest of the page load, so it
+    // cannot be a latch: stop only while the ship is actually out of play, or the aimer
+    // is dead for every run after the first in the same tab.
+    var A0 = w.__asteroid;
+    var pl0 = A0 && A0.store && A0.store.player;
+    var pos0 = pl0 ? pl0.getPosition() : null;
+    if (!pos0 || (pos0.x === -500 && pos0.y === -500)) { release(w); hist.clear(); return; }
     var sc = scene(w);
     var hit = nearestEnemy(w, sc);
     if (!hit) { release(w); hist.clear(); return; }

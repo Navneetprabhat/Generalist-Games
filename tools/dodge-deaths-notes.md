@@ -34,3 +34,25 @@ Log the dodge's own decision each tick during a run: ax, ay, the danger weight
 and perpendicular direction per threat, and which keys it holds. That separates
 "decides to press nothing" from "presses keys the ship does not answer" - the
 ship has acceleration and air density, so a 60 ms burst may move it too little.
+
+# Fixes and verification (Dec 11, 13:50 IST)
+
+auto-dodge v4: enemy fire gets a committed step square across its line (vertical
+for the flat fire), triggered at 130 px / 1 s of warning, held 380 ms. Both scripts
+also stopped latching on `__asteroid_result`, which stays set after a finished run
+and left them inert for every later run in the same tab.
+
+Five consecutive games, one tab, one page load (100 ms sampling, 8 lives):
+
+| run | dodge | time | score | deaths sampled |
+|-----|-------|------|-------|----------------|
+| 1 | off | 79.1 s | 1,810 | 7 |
+| 2 | on  | >107 s (sampler capped) | 2,970 | - |
+| 3 | on  | 156.9 s | 3,830 | 7 |
+| 4 | off | 79.0 s | 1,820 | 7 |
+| 5 | on  | 136.4 s | 3,300 | 7 |
+
+About 1.85x time and 2x score for the same 8 lives. Kills were not captured on
+these runs (the page's run-stats panel did not write); score stands in at $10 a
+ship. All deaths in the 156.9 s run were still enemy fire, but the ship was moving
+across the whole field, and deaths came at 27, 32, 59, 82, 89, 135, 141 s.

@@ -100,9 +100,10 @@
             S.iv = (S.iv || 0.09) * 2;
           }
           var now = (Date.now() - S.t0) / 1000;
-          // the capture timer is 100 ms, so a 100 ms gap threw away every tick that
-          // fired a few ms early and the real rate came out near 7 fps
-          if (S.frames.length && now - S.frames[S.frames.length - 1].t < 0.075) return;
+          // Gate on the unrounded time: the frame time is stored to 0.1 s for the
+          // export, and comparing a rounded time against a sub-second gap threw
+          // away every second capture, so the rate came out near 5 fps.
+          if (S.frames.length && now - (S.frames[S.frames.length - 1].tRaw || 0) < 0.085) return;
           var c = w.document.querySelector('canvas');
           if (!c || !c.width) return;
           // the scratch canvas must live in the iframe's document: WebGL frames
@@ -113,7 +114,7 @@
           var ctx = shot.getContext('2d');
           ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, shot.width, shot.height);
           ctx.drawImage(c, 0, 0, shot.width, shot.height);
-          S.frames.push({ t: Math.round(now * 10) / 10, img: shot.toDataURL('image/jpeg', 0.5) });
+          S.frames.push({ t: Math.round(now * 10) / 10, tRaw: now, img: shot.toDataURL('image/jpeg', 0.5) });
         } catch (e) {}
       }
 

@@ -13,6 +13,10 @@
    keydown / keyup events with the arrow-key codes the game already listens for.
    No game code is modified.
 
+   v5: watches the boss's red fire as well as the blue fire, keeps its distance from
+   the boss itself, and goes and collects shield and double-rate-of-fire powerups
+   when nothing is incoming.
+
    v4: enemy fire now gets a committed, square-on step out of its line, held for
    380 ms, instead of a fresh soft nudge every 60 ms. It also no longer latches on
    the game's "run over" flag, which stays set for the rest of the page load and
@@ -94,7 +98,7 @@
       if (!c || !c.active || !c.texture) return;
       var k = c.texture.key;
       // enemy fire is blue_laser (the player's own shots are 'laser' and are not a threat)
-      if (k !== 'blue_laser' && k !== 'ship' && k !== 'meteor') return;
+      if (k !== 'blue_laser' && k !== 'red_laser' && k !== 'ship' && k !== 'meteor') return;
       if (shipSprite && c === shipSprite) return;
       if (k === 'ship' && Math.abs(c.x - p.x) < 1 && Math.abs(c.y - p.y) < 1) return;
       var vx = 0, vy = 0;
@@ -107,7 +111,7 @@
         }
       }
       threats[c] = { x: c.x, y: c.y, vx: vx, vy: vy, t: now };
-      list.push({ kind: k, x: c.x, y: c.y, vx: vx, vy: vy });
+      list.push({ kind: k, x: c.x, y: c.y, vx: vx, vy: vy, frame: (c.frame && c.frame.name) || '' });
     });
     return list;
   }
@@ -146,8 +150,10 @@
     var ax = 0, ay = 0;
     var worst = null, worstW = 0;
     list.forEach(function (t) {
-      var radius = t.kind === 'meteor' ? HIT_RADIUS + 30 : t.kind === 'ship' ? HIT_RADIUS + 10 : BULLET_RADIUS;
-      var look = t.kind === 'blue_laser' ? BULLET_LOOK : LOOKAHEAD;
+      var isBoss = t.kind === 'ship' && t.frame.indexOf('005') >= 0;
+      var isFire = t.kind === 'blue_laser' || t.kind === 'red_laser';
+      var radius = isBoss ? 190 : t.kind === 'meteor' ? HIT_RADIUS + 30 : t.kind === 'ship' ? HIT_RADIUS + 10 : BULLET_RADIUS;
+      var look = isFire ? BULLET_LOOK : LOOKAHEAD;
       var d = danger(t, p, shipVel, radius, look);
       if (d && d.weight > worstW) { worstW = d.weight; worst = t; }
       if (d) {
@@ -160,8 +166,9 @@
       // enemy ships chase: keep distance even when they are not on a collision course
       if (t.kind === 'ship') {
         var dist = Math.sqrt((p.x - t.x) * (p.x - t.x) + (p.y - t.y) * (p.y - t.y)) || 1;
-        if (dist < KEEP_AWAY) {
-          var w2 = (1 - dist / KEEP_AWAY) * 1.4;
+        var keep = isBoss ? 520 : KEEP_AWAY;
+        if (dist < keep) {
+          var w2 = (1 - dist / keep) * (isBoss ? 2.0 : 1.4);
           ax += w2 * ((p.x - t.x) / dist);
           ay += w2 * ((p.y - t.y) / dist);
         }
@@ -186,6 +193,27 @@
         commit = { x: ex, y: ey, until: nowMs + SIDESTEP_HOLD_MS };
       } else {
         commit.until = nowMs + SIDESTEP_HOLD_MS; // same bullet still coming: keep stepping
+      }
+    }
+
+    // Nothing urgent incoming: go and collect a powerup (shield, double rate of fire).
+    var threatWeight = worstW;
+    if (threatWeight < 0.35) {
+      var bestPick = null, bestPickD = Infinity;
+      if (sc && sc.children) {
+        sc.children.list.forEach(function (c) {
+          if (!c || !c.active || !c.texture) return;
+          var k = c.texture.key;
+          if (k !== 'powerup_shield_icon' && k !== 'powerup_doublerof') return;
+          var d2 = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
+          if (d2 < bestPickD) { bestPickD = d2; bestPick = c; }
+        });
+      }
+      if (bestPick) {
+        var dpx = bestPick.x - p.x, dpy = bestPick.y - p.y;
+        var dlen = Math.sqrt(dpx * dpx + dpy * dpy) || 1;
+        ax += 1.6 * (dpx / dlen);
+        ay += 1.6 * (dpy / dlen);
       }
     }
 

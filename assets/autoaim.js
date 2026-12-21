@@ -1,4 +1,7 @@
-/* v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
+/* v15: presses the trigger every tick, which restores the full fire rate
+   (4.4 shots/s, 443 kills in 174 s, against 220 kills in 130 s when the press was
+   gated on the game's pointer flag).
+   v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
    v7: the bullet speed is measured from the bullets themselves.
    v6 timed each laser between consecutive ticks, which reads high: a tick where the
    game did not update moves nothing, and skipping those samples leaves only the
@@ -200,12 +203,12 @@
     var cy = r.top + aimY * (r.height / canvas.height);
     fireEvent(w, canvas, 'pointermove', cx, cy, 1);
     fireEvent(w, canvas, 'mousemove', cx, cy, 1);
-    var A = w.__asteroid;
-    var pp = A && A.store && A.store.mouse && A.store.mouse.phaserPointer;
-    if (!pp || !pp.isDown) {
-      fireEvent(w, canvas, 'pointerdown', cx, cy, 1);
-      fireEvent(w, canvas, 'mousedown', cx, cy, 1);
-    }
+    // Press the trigger on every tick. The game fires only while the pointer it sees
+    // is down with button 0, and gating the press on the game's own flag left the
+    // ship firing at about one shot a second instead of 4.4: measured 443 kills in
+    // 174 s with the press on every tick, against 220 kills in 130 s before.
+    fireEvent(w, canvas, 'pointerdown', cx, cy, 1);
+    fireEvent(w, canvas, 'mousedown', cx, cy, 1);
   }
 
   function setOn(on) {

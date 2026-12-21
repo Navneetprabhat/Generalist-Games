@@ -13,9 +13,9 @@
    keydown / keyup events with the arrow-key codes the game already listens for.
    No game code is modified.
 
-   v5: watches the boss's red fire as well as the blue fire, keeps its distance from
-   the boss itself, and goes and collects shield and double-rate-of-fire powerups
-   when nothing is incoming.
+   v6: watches the boss's red fire as well as the blue fire, and keeps its distance
+   from the boss itself (a 100 px collider). The powerup-seeking version was pulled:
+   it changed where the ship sits and kills per run fell by an order of magnitude.
 
    v4: enemy fire now gets a committed, square-on step out of its line, held for
    380 ms, instead of a fresh soft nudge every 60 ms. It also no longer latches on
@@ -193,27 +193,6 @@
         commit = { x: ex, y: ey, until: nowMs + SIDESTEP_HOLD_MS };
       } else {
         commit.until = nowMs + SIDESTEP_HOLD_MS; // same bullet still coming: keep stepping
-      }
-    }
-
-    // Nothing urgent incoming: go and collect a powerup (shield, double rate of fire).
-    var threatWeight = worstW;
-    if (threatWeight < 0.35) {
-      var bestPick = null, bestPickD = Infinity;
-      if (sc && sc.children) {
-        sc.children.list.forEach(function (c) {
-          if (!c || !c.active || !c.texture) return;
-          var k = c.texture.key;
-          if (k !== 'powerup_shield_icon' && k !== 'powerup_doublerof') return;
-          var d2 = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
-          if (d2 < bestPickD) { bestPickD = d2; bestPick = c; }
-        });
-      }
-      if (bestPick) {
-        var dpx = bestPick.x - p.x, dpy = bestPick.y - p.y;
-        var dlen = Math.sqrt(dpx * dpx + dpy * dpy) || 1;
-        ax += 1.6 * (dpx / dlen);
-        ay += 1.6 * (dpy / dlen);
       }
     }
 

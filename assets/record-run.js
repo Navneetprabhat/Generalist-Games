@@ -13,7 +13,9 @@
 // end of every long run had no actions in it. Now only real key presses are
 // logged and the ceiling is high enough that a full run fits; if it is ever hit
 // the export says so (log_truncated) instead of quietly dropping the tail.
-// v10: frame capture runs on a 100ms interval instead of a rAF chain - the
+// v14: frames are kept at the full 10 fps for the whole run (the 2,400-frame
+// thinning started at four minutes and the jitter guard dropped a third of the
+// ticks, so long runs arrived at ~5-7 fps). v10: frame capture runs on a 100ms interval instead of a rAF chain - the
 // rAF chain silently died when the iframe navigated after the hook was set,
 // leaving runs with zero frames. v9: input only starts a recording when a run is actually live (started hook
 // or state), so keys/clicks on the end screen never wipe the finished run.
@@ -88,14 +90,19 @@
         if (!w) return;
         try {
           if (!S.started || S.done) return;
-          // long runs: when full, drop every second frame and halve the rate,
-          // so any run length fits with degrading time resolution
-          if (S.frames.length >= 2400) {
+          // Long runs used to halve the buffer at 2,400 frames (four minutes) and
+          // double the interval, which is why a long run arrived with far fewer
+          // frames than its clock: a 337 s run came out at about 5 fps with its
+          // first four minutes thinned. Keep the full 10 fps instead; only a run
+          // past 15 minutes falls back to thinning, which no real run reaches.
+          if (S.frames.length >= 9000) {
             S.frames = S.frames.filter(function (_, i) { return i % 2 === 0; });
             S.iv = (S.iv || 0.09) * 2;
           }
           var now = (Date.now() - S.t0) / 1000;
-          if (S.frames.length && now - S.frames[S.frames.length - 1].t < (S.iv || 0.09)) return;
+          // the capture timer is 100 ms, so a 100 ms gap threw away every tick that
+          // fired a few ms early and the real rate came out near 7 fps
+          if (S.frames.length && now - S.frames[S.frames.length - 1].t < 0.075) return;
           var c = w.document.querySelector('canvas');
           if (!c || !c.width) return;
           // the scratch canvas must live in the iframe's document: WebGL frames

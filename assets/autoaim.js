@@ -1,5 +1,6 @@
-/* v9: picks the ship it can hit soonest instead of the nearest one, and holds fire
-   when the shot is past the bullet's reach, so fewer shots are wasted.
+/* v9: holds fire on ships past the bullet's reach (1,100 px) instead of wasting
+   shots at them. Targeting stays nearest-first: a soonest-intercept pick was
+   measured at 8.9 shots per kill against 2.0, because it switched every tick.
    v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
    v7: the bullet speed is measured from the bullets themselves.
    v6 timed each laser between consecutive ticks, which reads high: a tick where the
@@ -119,33 +120,25 @@
     return BASE_SPEED * (canvas.width / BASE_WIDTH);
   }
 
-  // Pick the ship we can actually hit soonest, not merely the closest one: a fast
-  // target crossing at close range takes a long lead and usually misses, while a
-  // slower one a bit further out is a cheap hit. Shots past the bullet's reach are
-  // not fired at all, so the shot count is not padded with impossible ones.
+  // The nearest ship inside the bullet's reach. Picking by soonest intercept instead
+  // was measured worse (8.9 shots per kill against 2.0): it switched target on every
+  // tick, so each shot was aimed somewhere else.
   function bestTarget(w, sc, now, speed) {
     var A = w.__asteroid;
     if (!A || !A.store || !A.store.player) return null;
     if (!sc || !sc.children) return null;
     var p = A.store.player.getPosition();
     if (!p || (p.x === -500 && p.y === -500)) return null; // parked: menu, dead, or run over
-    var best = null, bestT = Infinity;
+    var best = null, bestD = Infinity;
     sc.children.list.forEach(function (k) {
       if (!k || !k.active || !k.visible || !k.texture || k.texture.key !== 'ship') return;
       var dx = k.x - p.x, dy = k.y - p.y;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d <= 25) return;                     // the player's own sprite
-      if (d > MAX_RANGE) return;
-      var v = track(k, now);
-      var t = 0;
-      for (var i = 0; i < 3; i++) {
-        var ax = k.x + v.vx * t, ay = k.y + v.vy * t;
-        var dd = Math.sqrt((ax - p.x) * (ax - p.x) + (ay - p.y) * (ay - p.y));
-        t = Math.min(dd / speed, MAX_LEAD);
-      }
-      if (t < bestT) { bestT = t; best = k; }
+      if (d > MAX_RANGE) return;               // out of the bullet's reach
+      if (d < bestD) { bestD = d; best = k; }
     });
-    return best ? { ship: best, player: p, t: bestT } : null;
+    return best ? { ship: best, player: p, t: 0 } : null;
   }
 
   // Velocity for this sprite, from its own history; smoothed, teleports ignored.

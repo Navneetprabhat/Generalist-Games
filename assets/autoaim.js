@@ -1,6 +1,4 @@
-/* v13: presses the trigger on every tick. Gating it on the game's own pointer-down
-   flag left the ship firing at about a third of its rate once that flag stuck.
-   v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
+/* v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
    v7: the bullet speed is measured from the bullets themselves.
    v6 timed each laser between consecutive ticks, which reads high: a tick where the
    game did not update moves nothing, and skipping those samples leaves only the
@@ -202,12 +200,12 @@
     var cy = r.top + aimY * (r.height / canvas.height);
     fireEvent(w, canvas, 'pointermove', cx, cy, 1);
     fireEvent(w, canvas, 'mousemove', cx, cy, 1);
-    // Hold the trigger down every tick rather than only when the game reports the
-    // pointer as up. After a run ends the game can keep believing the pointer is
-    // still down, and then the trigger is never pressed again and the ship stops
-    // firing: measured 1 shot a second against 3.3 when the trigger was held.
-    fireEvent(w, canvas, 'pointerdown', cx, cy, 1);
-    fireEvent(w, canvas, 'mousedown', cx, cy, 1);
+    var A = w.__asteroid;
+    var pp = A && A.store && A.store.mouse && A.store.mouse.phaserPointer;
+    if (!pp || !pp.isDown) {
+      fireEvent(w, canvas, 'pointerdown', cx, cy, 1);
+      fireEvent(w, canvas, 'mousedown', cx, cy, 1);
+    }
   }
 
   function setOn(on) {

@@ -1,7 +1,4 @@
-/* v9: holds fire on ships past the bullet's reach (1,100 px) instead of wasting
-   shots at them. Targeting stays nearest-first: a soonest-intercept pick was
-   measured at 8.9 shots per kill against 2.0, because it switched every tick.
-   v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
+/* v8: no latch on the game's run-over flag, so a second run in the same tab still aims.
    v7: the bullet speed is measured from the bullets themselves.
    v6 timed each laser between consecutive ticks, which reads high: a tick where the
    game did not update moves nothing, and skipping those samples leaves only the
@@ -41,7 +38,6 @@
   var BASE_WIDTH = 1920;
   var MAX_LEAD = 1.5;        // s
   var MAX_JUMP = 120;        // px between samples before we call it a teleport
-  var MAX_RANGE = 1100;      // px: a shot past this cannot reach before the bullet dies
   var SMOOTH = 0.85;         // weight of the newest sample in the velocity estimate
   var timer = null;
   var hist = new Map();      // sprite -> {x, y, t, vx, vy}
@@ -120,10 +116,7 @@
     return BASE_SPEED * (canvas.width / BASE_WIDTH);
   }
 
-  // The nearest ship inside the bullet's reach. Picking by soonest intercept instead
-  // was measured worse (8.9 shots per kill against 2.0): it switched target on every
-  // tick, so each shot was aimed somewhere else.
-  function bestTarget(w, sc, now, speed) {
+  function nearestEnemy(w, sc) {
     var A = w.__asteroid;
     if (!A || !A.store || !A.store.player) return null;
     if (!sc || !sc.children) return null;
@@ -133,12 +126,10 @@
     sc.children.list.forEach(function (k) {
       if (!k || !k.active || !k.visible || !k.texture || k.texture.key !== 'ship') return;
       var dx = k.x - p.x, dy = k.y - p.y;
-      var d = Math.sqrt(dx * dx + dy * dy);
-      if (d <= 25) return;                     // the player's own sprite
-      if (d > MAX_RANGE) return;               // out of the bullet's reach
-      if (d < bestD) { bestD = d; best = k; }
+      var d = dx * dx + dy * dy;
+      if (d > 25 && d < bestD) { bestD = d; best = k; }
     });
-    return best ? { ship: best, player: p, t: 0 } : null;
+    return best ? { ship: best, player: p } : null;
   }
 
   // Velocity for this sprite, from its own history; smoothed, teleports ignored.
@@ -176,15 +167,15 @@
     var pos0 = pl0 ? pl0.getPosition() : null;
     if (!pos0 || (pos0.x === -500 && pos0.y === -500)) { release(w); hist.clear(); return; }
     var sc = scene(w);
+    var hit = nearestEnemy(w, sc);
+    if (!hit) { release(w); hist.clear(); return; }
+    var target = hit.ship;
     var canvas = w.document.querySelector('canvas');
     if (!canvas) return;
     var now = (w.performance || performance).now();
+    var v = track(target, now);
     measureSpeed(sc, now);
     var speed = bulletSpeed(w, canvas, sc);
-    var hit = bestTarget(w, sc, now, speed);
-    if (!hit) { release(w); hist.clear(); return; }
-    var target = hit.ship;
-    var v = track(target, now);
 
     // Shoot from the muzzle, not the hull centre.
     var sx = hit.player.x, sy = hit.player.y;

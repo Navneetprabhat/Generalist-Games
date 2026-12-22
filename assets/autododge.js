@@ -13,6 +13,8 @@
    keydown / keyup events with the arrow-key codes the game already listens for.
    No game code is modified.
 
+   v7: takes a shield or double-rate-of-fire pickup when nothing is closing in and
+   the pickup is within 420 px.
    v6: watches the boss's red fire as well as the blue fire, and keeps its distance
    from the boss itself (a 100 px collider). The powerup-seeking version was pulled:
    it changed where the ship sits and kills per run fell by an order of magnitude.
@@ -193,6 +195,29 @@
         commit = { x: ex, y: ey, until: nowMs + SIDESTEP_HOLD_MS };
       } else {
         commit.until = nowMs + SIDESTEP_HOLD_MS; // same bullet still coming: keep stepping
+      }
+    }
+
+    // Powerups: go and take a shield or a double-rate-of-fire when nothing is
+    // closing in. This is deliberately timid - it only acts when the worst threat
+    // is mild and the pickup is close - because the earlier version that chased
+    // pickups from anywhere cost kills by parking the ship away from the targets.
+    if (worstW < 0.25 && !(nowMs < commit.until)) {
+      var bestPick = null, bestPickD = Infinity;
+      if (sc && sc.children) {
+        sc.children.list.forEach(function (c) {
+          if (!c || !c.active || !c.texture) return;
+          var k = c.texture.key;
+          if (k !== 'powerup_shield_icon' && k !== 'powerup_doublerof') return;
+          var d2 = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
+          if (d2 < bestPickD) { bestPickD = d2; bestPick = c; }
+        });
+      }
+      if (bestPick && bestPickD < 420 * 420) {
+        var dpx = bestPick.x - p.x, dpy = bestPick.y - p.y;
+        var dlen = Math.sqrt(dpx * dpx + dpy * dpy) || 1;
+        ax += 1.1 * (dpx / dlen);
+        ay += 1.1 * (dpy / dlen);
       }
     }
 

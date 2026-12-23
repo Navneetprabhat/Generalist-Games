@@ -13,6 +13,8 @@
    keydown / keyup events with the arrow-key codes the game already listens for.
    No game code is modified.
 
+   v9: takes a shield or double-rate-of-fire pickup when nothing is closing in and
+   the pickup is within 420 px (the comparison build).
    v8: powerup chasing is pulled. With it on, two runs in a row fired at 0.9 shots a
    second instead of 4.5, and the ship took no kills; without it, two runs in a row
    fired at 4.4-4.6. Not worth the trade until the cause is understood.
@@ -196,6 +198,28 @@
         commit = { x: ex, y: ey, until: nowMs + SIDESTEP_HOLD_MS };
       } else {
         commit.until = nowMs + SIDESTEP_HOLD_MS; // same bullet still coming: keep stepping
+      }
+    }
+
+    // Powerups: take a shield or a double-rate-of-fire when nothing is closing in
+    // and the pickup is close. Timid on purpose: chasing from anywhere parked the
+    // ship away from the targets and cost kills.
+    if (worstW < 0.25 && !(nowMs < commit.until)) {
+      var bestPick = null, bestPickD = Infinity;
+      if (sc && sc.children) {
+        sc.children.list.forEach(function (c) {
+          if (!c || !c.active || !c.texture) return;
+          var k = c.texture.key;
+          if (k !== 'powerup_shield_icon' && k !== 'powerup_doublerof') return;
+          var d2 = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y);
+          if (d2 < bestPickD) { bestPickD = d2; bestPick = c; }
+        });
+      }
+      if (bestPick && bestPickD < 420 * 420) {
+        var dpx = bestPick.x - p.x, dpy = bestPick.y - p.y;
+        var dlen = Math.sqrt(dpx * dpx + dpy * dpy) || 1;
+        ax += 1.1 * (dpx / dlen);
+        ay += 1.1 * (dpy / dlen);
       }
     }
 
